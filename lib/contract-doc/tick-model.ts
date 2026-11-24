@@ -1,6 +1,7 @@
 // Nguồn nội dung DUY NHẤT của "Hợp đồng dịch vụ tư vấn đăng ký Tích xanh Facebook (Meta)", chuyển nguyên văn từ dự án hợp đồng mẫu (tick-contract-model.js).
 // Mô tả hợp đồng bằng mảng block trung lập; bộ dựng PDF (pdf-defs.ts) chỉ việc vẽ các block này.
 
+import { paymentLines, seoSchedule, tickInstallments } from './payment';
 import { toVietnameseLongDate } from "./dates";
 import { soTienBangChu } from "./words";
 import type { PartyA, PartyB, TickContent } from "./types";
@@ -60,6 +61,7 @@ export function buildTickContractBlocks(data: TickModelInput): Block[] {
   const c = { ...TICK_DEFAULTS, ...content };
   const { fee, vatPercent, vatAmount, total } = calcTickAmounts(c);
   const hasVat = vatPercent > 0;
+  const payRows = seoSchedule(total, tickInstallments(c));
   const fanpage = c.fanpageName || "………….";
   const holder = partyB.bankHolder || partyB.representativeName || partyB.companyName || "";
   const blocks: Block[] = [];
@@ -207,7 +209,10 @@ export function buildTickContractBlocks(data: TickModelInput): Block[] {
     { k: "s", t: "3.1. Giá trị Hợp đồng" },
     ...feeLines,
     { k: "s", t: "3.2. Thời hạn thanh toán" },
-    { k: "p", t: [T("Bên A thanh toán cho Bên B số tiền "), B(`${formatVnd(total)} VNĐ (${lower1(soTienBangChu(total))})`), T(" tương ứng 100% giá trị Hợp đồng ngay sau khi Hợp đồng có hiệu lực.")] },
+    ...(payRows.length === 1
+      ? [{ k: "p", t: [T("Bên A thanh toán cho Bên B số tiền "), B(`${formatVnd(total)} VNĐ (${lower1(soTienBangChu(total))})`), T(` tương ứng 100% giá trị Hợp đồng ${payRows[0].condition}.`)] } as Block]
+      : [{ k: "p", t: [T("Bên A thanh toán cho Bên B tổng giá trị Hợp đồng "), B(`${formatVnd(total)} VNĐ (${lower1(soTienBangChu(total))})`), T(` thành ${String(payRows.length).padStart(2, "0")} đợt như sau:`)] } as Block,
+         ...paymentLines(payRows, formatVnd).map(t => ({ k: "li", l: 1, t }) as Block)]),
     { k: "s", t: "3.3. Hình thức thanh toán" },
     { k: "p", t: "Bên A thanh toán cho Bên B bằng phương thức chuyển khoản theo thông tin bên dưới:" },
     { k: "li", l: 1, t: [T("Số tài khoản: "), B(partyB.bankAccount || "")] },

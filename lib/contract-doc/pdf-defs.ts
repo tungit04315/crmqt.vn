@@ -2,6 +2,7 @@
 // Việc render ra PDF nhị phân do lib/server/contract-pdf.ts đảm nhiệm.
 import { toVietnameseLongDate, toShortDate, addDays } from './dates';
 import { soTienBangChu } from './words';
+import { paymentLines, seoInstallments, seoSchedule, webInstallments } from './payment';
 import { buildTickContractBlocks, tickSignatureNames, formatVnd } from './tick-model';
 import type { Part, Block } from './tick-model';
 /** Id của khối chữ ký (luôn là node cấp cao nhất, không ngắt trang) — contract-pdf.ts đọc vị trí khối này khi dựng PDF để đóng dấu chữ ký Bên A. */
@@ -77,8 +78,8 @@ export function buildWebDocDefinition(data: WebData): DocDef {
   } = data;
 
   const vatAmount = Math.round((content.contractValue * content.vatPercent) / (100 + content.vatPercent));
-  const dot1 = Math.round(content.contractValue / 2);
-  const dot2 = content.contractValue - dot1;
+  const schedule = seoSchedule(content.contractValue, webInstallments(content));
+  const single = schedule.length === 1;
   const liquidationDate = content.liquidationDate || addDays(signDate, 30);
   const effectiveDate = content.effectiveDate || signDate;
 
@@ -134,7 +135,7 @@ export function buildWebDocDefinition(data: WebData): DocDef {
 
       // ---------------- ĐIỀU 2 ----------------
       heading("ĐIỀU 2: THỜI GIAN THỰC HIỆN"),
-      itemNumber(1, `Thời gian thực hiện: Trong vòng ${content.demoDays} ngày làm việc kể từ khi Bên B nhận đủ thông tin, hình ảnh và Bên A hoàn thành thanh toán đợt 1 theo quy định tại Điều 3.2 Hợp đồng, Bên B sẽ bàn giao bản thiết kế thử nghiệm Website (gọi tắt là "bản thiết kế demo") để Bên A kiểm tra giao diện, hiệu ứng và cách vận hành. Thời gian thực hiện có thể thay đổi phụ thuộc vào tính chất công việc, những vấn đề phát sinh thêm trong quá trình thực hiện và sẽ do hai bên thỏa thuận. Ngày làm việc không bao gồm Thứ 7, Chủ nhật và các ngày nghỉ lễ tết theo quy định. Thời gian thực hiện không bao gồm thời gian Bên A duyệt layout nếu có. Thời gian chỉnh sửa (nếu có): Do các Bên thỏa thuận.`),
+      itemNumber(1, `Thời gian thực hiện: Trong vòng ${content.demoDays} ngày làm việc kể từ khi Bên B nhận đủ thông tin, hình ảnh và Bên A hoàn thành thanh toán ${single ? "" : "đợt 1 "}theo quy định tại Điều 3.2 Hợp đồng, Bên B sẽ bàn giao bản thiết kế thử nghiệm Website (gọi tắt là "bản thiết kế demo") để Bên A kiểm tra giao diện, hiệu ứng và cách vận hành. Thời gian thực hiện có thể thay đổi phụ thuộc vào tính chất công việc, những vấn đề phát sinh thêm trong quá trình thực hiện và sẽ do hai bên thỏa thuận. Ngày làm việc không bao gồm Thứ 7, Chủ nhật và các ngày nghỉ lễ tết theo quy định. Thời gian thực hiện không bao gồm thời gian Bên A duyệt layout nếu có. Thời gian chỉnh sửa (nếu có): Do các Bên thỏa thuận.`),
       itemNumber(2, `Thời gian nghiệm thu: Bên B sẽ hoàn chỉnh và tiến hành nghiệm thu Website trong vòng ${content.acceptanceDays} (bằng số) ngày làm việc kể từ khi các Bên A duyệt bản thiết kế demo.`),
       itemNumber(3, "Sau khi thống nhất được bản thiết kế giao diện website mẫu với Bên A, Bên B không có trách nhiệm thay đổi bất cứ hạng mục thiết kế nào so với bản giao diện website mẫu ban đầu."),
       itemNumber(4, "Mọi thay đổi so với bản giao diện website mẫu sẽ được hai bên bàn bạc, thống nhất. Tùy theo từng trường hợp mà những thay đổi sẽ lập thành phụ lục đính kèm theo bản Hợp đồng này hay sẽ được thành lập bản Hợp đồng mới, trong trường hợp đó, bản Hợp đồng này cũng như tất cả các bản sao của nó đều không còn giá trị."),
@@ -146,9 +147,10 @@ export function buildWebDocDefinition(data: WebData): DocDef {
       para(`(Bằng chữ: ${soTienBangChu(content.contractValue)}).`, { italic: true }),
       para(`Giá trị hợp đồng đã bao gồm ${content.vatPercent}% thuế Giá trị gia tăng (VAT) và các chi phí phát sinh khi chỉnh sửa (nếu có).`, { marginBottom: 10 }),
       subheading("3.2. Phương thức thanh toán:"),
-      para("Bên A thanh toán cho Bên B Tổng giá trị Hợp đồng theo quy định tại Điều 3.1 Hợp đồng thành 02 đợt như sau:"),
-      itemLetter("a", `Đợt 1: thanh toán ${formatVnd(dot1)} VNĐ ngay sau khi các bên ký Hợp đồng này.`),
-      itemLetter("b", `Đợt 2: thanh toán ${formatVnd(dot2)} VNĐ sau khi nghiệm thu dịch vụ.`),
+      ...(single
+        ? [para(`Bên A thanh toán cho Bên B 100% Tổng giá trị Hợp đồng theo quy định tại Điều 3.1 Hợp đồng (${formatVnd(schedule[0].amount)} VNĐ) ${schedule[0].condition}.`)]
+        : [para(`Bên A thanh toán cho Bên B Tổng giá trị Hợp đồng theo quy định tại Điều 3.1 Hợp đồng thành ${String(schedule.length).padStart(2, "0")} đợt như sau:`),
+           ...schedule.map(r => itemLetter("abcdefghij".charAt(r.index - 1), `Đợt ${r.index}: thanh toán ${formatVnd(r.amount)} VNĐ (${r.percent}%) ${r.condition}.`))]),
       subheading("3.3. Hình thức thanh toán"),
       para("Bên A thanh toán cho Bên B bằng tiền mặt hoặc chuyển khoản vào tài khoản của bên B.", { marginBottom: 14 }),
 
@@ -263,10 +265,9 @@ function bulletItem(text: string) {
 export function buildSeoDocDefinition(data: SeoData): DocDef {
   const { contractNumber, signDate, signPlace, partyA, partyB, content } = data;
 
-  const dot1 = Math.round((content.contractValue * content.dot1Percent) / 100);
-  const dot2 = Math.round((content.contractValue * content.dot2Percent) / 100);
-  const dot3Percent = Math.max(0, 100 - content.dot1Percent - content.dot2Percent);
-  const dot3 = content.contractValue - dot1 - dot2;
+  const schedule = seoSchedule(content.contractValue, seoInstallments(content));
+  // 1 đợt: chỉ nêu "Thanh toán 100%"; nhiều đợt: liệt kê Đợt 1, Đợt 2, ...
+  const paymentBullets = paymentLines(schedule, formatVnd).map(bulletItem);
   const effectiveDate = content.effectiveDate || signDate;
   const vatText = content.vatIncluded === "included"
     ? "Giá trị Hợp đồng đã bao gồm thuế Giá trị gia tăng (VAT) theo quy định pháp luật."
@@ -366,9 +367,7 @@ export function buildSeoDocDefinition(data: SeoData): DocDef {
       para(`Bằng chữ: ${soTienBangChu(content.contractValue)}.`, { italic: true, marginBottom: 8 }),
       para("5.2. " + vatText, { marginBottom: 8 }),
       subheading("5.3. Phương thức thanh toán:"),
-      bulletItem(`Đợt 1: ${content.dot1Percent}% ngay sau khi ký Hợp đồng (${formatVnd(dot1)} VNĐ);`),
-      bulletItem(`Đợt 2: ${content.dot2Percent}% sau khi bàn giao ${content.dot2Milestone} (${formatVnd(dot2)} VNĐ);`),
-      bulletItem(`Đợt 3: ${dot3Percent}% sau khi nghiệm thu toàn bộ hoặc theo chu kỳ tháng/quý (${formatVnd(dot3)} VNĐ).`),
+      ...paymentBullets,
       para("5.4. Hình thức thanh toán: chuyển khoản hoặc tiền mặt theo thông tin của Bên B.", { marginBottom: 8 }),
       para(`5.5. Trường hợp Bên A thanh toán chậm, Bên A phải thanh toán thêm khoản lãi chậm trả là ${content.lateInterestPercent}%/ngày trên số tiền chậm thanh toán, hoặc theo mức các bên thống nhất trong giới hạn pháp luật cho phép.`),
       para("5.6. Các chi phí phát sinh ngoài phạm vi Hợp đồng chỉ được thực hiện khi có xác nhận trước của Bên A bằng văn bản, email hoặc tin nhắn có thể lưu vết.", { marginBottom: 14 }),

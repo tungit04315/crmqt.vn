@@ -29,7 +29,7 @@ test('web: không tính năng thì đánh số khoản tiếp theo', () => {
 });
 
 test('seo: 3 đợt, đợt 3 là phần còn lại', () => {
-  const d = buildSeoDocDefinition({ ...base, kind: 'seo', content: { contractValue: 10000000, vatIncluded: 'included', dot1Percent: 40, dot2Percent: 30, dot2Milestone: 'm', lateInterestPercent: 0.05, acceptanceDays: 5, confidentialityYears: 2, freeRevisions: 2, keywordsScope: 'k', articleCount: 4, reportFrequency: 'tháng', timeline: '3 tháng' } });
+  const d = buildSeoDocDefinition({ ...base, kind: 'seo', content: { contractValue: 10000000, vatIncluded: 'included', installments: [{ percent: 40, condition: 'ngay sau khi ký Hợp đồng' }, { percent: 30, condition: 'sau khi bàn giao m' }, { percent: 30, condition: 'sau khi nghiệm thu' }], lateInterestPercent: 0.05, acceptanceDays: 5, confidentialityYears: 2, freeRevisions: 2, keywordsScope: 'k', articleCount: 4, reportFrequency: 'tháng', timeline: '3 tháng' } });
   const s = text(d);
   assert.ok(s.includes('4.000.000') && s.includes('3.000.000'));
   assert.ok(s.includes('PHỤ LỤC 01'));
@@ -41,4 +41,22 @@ test('tick: VAT cộng thêm, tổng = phí + VAT', () => {
   const d = buildTickDocDefinition({ ...base, kind: 'tick', content: { serviceFee: 10000000, vatPercent: 8, fanpageName: 'FP' } });
   assert.ok(text(d).includes('10.800.000'));
   assert.ok(Array.isArray((d as { content: unknown[] }).content));
+});
+
+test('seo: 1 đợt chỉ ghi "Thanh toán 100%", nhiều đợt mới có "Đợt n"', () => {
+  const mk = (installments: { percent: number; condition: string }[]) => text(buildSeoDocDefinition({ ...base, kind: 'seo', content: { contractValue: 57600000, vatIncluded: 'excluded', installments, lateInterestPercent: 0.05, acceptanceDays: 5, confidentialityYears: 2, freeRevisions: 2, keywordsScope: 'k', articleCount: 4, reportFrequency: 'tháng', timeline: '3 tháng' } }));
+  const one = mk([{ percent: 100, condition: 'ngay sau khi ký Hợp đồng' }]);
+  assert.ok(one.includes('Thanh toán 100% giá trị Hợp đồng ngay sau khi ký Hợp đồng (57.600.000 VNĐ).')); assert.ok(!/Đợt 1:/.test(one));
+  const three = mk([{ percent: 50, condition: 'x' }, { percent: 30, condition: 'y' }, { percent: 20, condition: 'z' }]);
+  assert.ok(three.includes('Đợt 1: 50% x (28.800.000 VNĐ);') && three.includes('Đợt 3: 20% z (11.520.000 VNĐ).'));
+});
+
+test('web & tick: mặc định như cũ; 1 đợt chỉ ghi 100%; nhiều đợt liệt kê', () => {
+  const web = (installments?: { percent: number; condition: string }[]) => text(buildWebDocDefinition({ ...base, kind: 'web', features: [], content: { installments, contractValue: 10000000, vatPercent: 8, demoDays: 1, acceptanceDays: 1, domainNote: '', hostingNote: '', extraServicesNote: '' } }));
+  const d = web(); assert.ok(d.includes('thành 02 đợt') && d.includes('Đợt 1: thanh toán 5.000.000'));
+  const one = web([{ percent: 100, condition: 'ngay sau khi ký' }]); assert.ok(one.includes('100% Tổng giá trị Hợp đồng') && !one.includes('Đợt 1: thanh toán'));
+  const three = web([{ percent: 40, condition: 'a' }, { percent: 30, condition: 'b' }, { percent: 30, condition: 'c' }]); assert.ok(three.includes('thành 03 đợt') && three.includes('Đợt 3: thanh toán 3.000.000'));
+  const tick = (installments?: { percent: number; condition: string }[]) => text(buildTickDocDefinition({ ...base, kind: 'tick', content: { installments, serviceFee: 10000000, vatPercent: 8, fanpageName: 'FP' } }));
+  assert.ok(tick().includes('tương ứng 100% giá trị Hợp đồng ngay sau khi Hợp đồng có hiệu lực'));
+  const t2 = tick([{ percent: 50, condition: 'x' }, { percent: 50, condition: 'y' }]); assert.ok(t2.includes('thành 02 đợt') && t2.includes('Đợt 2: 50% y (5.400.000 VNĐ).'));
 });

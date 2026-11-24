@@ -12,15 +12,22 @@ export interface PartyB {
 export interface Feature { name: string; description?: string }
 
 export interface WebContent {
+  installments?: PaymentInstallment[];
   contractValue: number; vatPercent: number; demoDays: number; acceptanceDays: number;
   domainNote: string; hostingNote: string; extraServicesNote: string; effectiveDate?: string; liquidationDate?: string;
 }
+/** Một đợt thanh toán. Đợt cuối luôn là phần còn lại nên `percent` của đợt cuối chỉ để hiển thị. */
+export interface PaymentInstallment { percent: number; condition: string }
 export interface SeoContent {
-  contractValue: number; vatIncluded: 'included' | 'excluded'; dot1Percent: number; dot2Percent: number; dot2Milestone: string;
+  contractValue: number; vatIncluded: 'included' | 'excluded';
+  /** Lịch thanh toán nhiều đợt (≥1). Hợp đồng tạo trước khi có tính năng này dùng 3 trường cũ bên dưới. */
+  installments?: PaymentInstallment[];
+  /** @deprecated chỉ còn để đọc hợp đồng cũ */ dot1Percent?: number; /** @deprecated */ dot2Percent?: number; /** @deprecated */ dot2Milestone?: string;
   lateInterestPercent: number; acceptanceDays: number; confidentialityYears: number; freeRevisions: number;
   keywordsScope: string; articleCount: string | number; reportFrequency: string; timeline: string; specialRequirements?: string; effectiveDate?: string;
 }
 export interface TickContent {
+  installments?: PaymentInstallment[];
   fanpageName?: string; fanpageUrl?: string; serviceFee: number; vatPercent?: number; minCardBalance?: number; viaDays?: number;
   warrantyMonths?: number; validityMonths?: number; refundWeeks?: number; additionalAgreement?: string;
 }

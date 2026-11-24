@@ -7,7 +7,8 @@ import { api } from '@/lib/api';
 import { getCustomer } from '@/lib/customers';
 import { listContacts } from '@/lib/contacts';
 import { FEATURE_CATALOG } from '@/lib/contract-doc/features';
-import { KIND_LABEL, parseDocContract, seoAmounts, STEP_LABEL, STEPS, suggestContractNumber, webAmounts, type Step } from '@/lib/contract-doc/model';
+import { KIND_LABEL, parseDocContract, seoSchedule, STEP_LABEL, STEPS, suggestContractNumber, webAmounts, type Step } from '@/lib/contract-doc/model';
+import { defaultInstallments, lastCondOf, condMiddle, MAX_INSTALLMENTS, seoInstallments, tickInstallments, webInstallments } from '@/lib/contract-doc/payment';
 import { calcTickAmounts, formatVnd, TICK_DEFAULTS } from '@/lib/contract-doc/tick-model';
 import { soTienBangChu } from '@/lib/contract-doc/words';
 import type { ContractDocData, ContractKind } from '@/lib/contract-doc/types';
@@ -18,8 +19,10 @@ import type { ContractDetail } from '@/types/contract';
 import { btn, errMsg } from './ui';
 
 type Dict = Record<string, string>;
+interface Inst { percent: string; condition: string }
+const inst0 = (k: ContractKind): Inst[] => defaultInstallments(k).map(x => ({ percent: String(x.percent), condition: x.condition }));
 interface Feat { id: string; name: string; description: string; included: boolean; custom?: boolean }
-interface F { customerId: string; contactId: string; contractNumber: string; numberTouched: boolean; signDate: string; signPlace: string; partyA: Dict; partyB: Dict; content: Dict; features: Feat[] }
+interface F { customerId: string; contactId: string; contractNumber: string; numberTouched: boolean; signDate: string; signPlace: string; partyA: Dict; partyB: Dict; content: Dict; features: Feat[]; installments: Inst[] }
 
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
@@ -28,17 +31,17 @@ const EMPTY_A: Dict = { companyName: '', taxCode: '', representativeTitle: 'Ông
 const EMPTY_B: Dict = { companyName: '', taxCode: '', address: '', hotline: '', email: '', bankAccount: '', bankName: '', bankHolder: '', representativeTitle: 'Ông', representativeName: '', representativePosition: '' };
 const CONTENT0: Record<ContractKind, Dict> = {
   web: { contractValue: '', vatPercent: '8', demoDays: '7', acceptanceDays: '3', domainNote: '', hostingNote: '', extraServicesNote: 'Không có', effectiveDate: '', liquidationDate: '' },
-  seo: { keywordsScope: '', articleCount: '', reportFrequency: 'Hàng tháng', timeline: '', specialRequirements: 'Không có', contractValue: '', vatIncluded: 'included', dot1Percent: '50', dot2Percent: '30', dot2Milestone: 'giai đoạn 1', lateInterestPercent: '0.05', acceptanceDays: '5', freeRevisions: '2', confidentialityYears: '2', effectiveDate: '' },
+  seo: { keywordsScope: '', articleCount: '', reportFrequency: 'Hàng tháng', timeline: '', specialRequirements: 'Không có', contractValue: '', vatIncluded: 'included', lateInterestPercent: '0.05', acceptanceDays: '5', freeRevisions: '2', confidentialityYears: '2', effectiveDate: '' },
   tick: { fanpageName: '', fanpageUrl: '', serviceFee: '', vatPercent: String(TICK_DEFAULTS.vatPercent), minCardBalance: String(TICK_DEFAULTS.minCardBalance), viaDays: String(TICK_DEFAULTS.viaDays), warrantyMonths: String(TICK_DEFAULTS.warrantyMonths), validityMonths: String(TICK_DEFAULTS.validityMonths), refundWeeks: String(TICK_DEFAULTS.refundWeeks), additionalAgreement: '' },
 };
-const initial = (kind: ContractKind): F => ({ customerId: '', contactId: '', contractNumber: '', numberTouched: false, signDate: today(), signPlace: 'Hà Nội', partyA: { ...EMPTY_A }, partyB: { ...EMPTY_B }, content: { ...CONTENT0[kind] },
+const initial = (kind: ContractKind): F => ({ customerId: '', contactId: '', contractNumber: '', numberTouched: false, signDate: today(), signPlace: 'Hà Nội', partyA: { ...EMPTY_A }, partyB: { ...EMPTY_B }, content: { ...CONTENT0[kind] }, installments: inst0(kind),
   features: FEATURE_CATALOG.map(f => ({ ...f, included: true })) });
 const fromDoc = (d: ContractDocData, customerId: string, contactId: string): F => {
   const f = initial(d.kind), inc = d.kind === 'web' ? d.features ?? [] : [];
-  return { ...f, customerId, contactId, contractNumber: d.contractNumber, numberTouched: true, signDate: d.signDate, signPlace: d.signPlace ?? '', partyA: { ...EMPTY_A, ...dict(d.partyA) }, partyB: { ...EMPTY_B, ...dict(d.partyB) }, content: { ...CONTENT0[d.kind], ...dict(d.content) },
+  return { ...f, customerId, contactId, contractNumber: d.contractNumber, numberTouched: true, signDate: d.signDate, signPlace: d.signPlace ?? '', partyA: { ...EMPTY_A, ...dict(d.partyA) }, partyB: { ...EMPTY_B, ...dict(d.partyB) }, content: { ...CONTENT0[d.kind], ...dict(d.content) }, installments: (d.kind === 'seo' ? seoInstallments(d.content) : d.kind === 'web' ? webInstallments(d.content) : tickInstallments(d.content)).map(x => ({ percent: str(x.percent), condition: x.condition })),
     features: d.kind === 'web' ? [...FEATURE_CATALOG.map(c => { const m = inc.find(x => x.name === c.name); return { ...c, description: m?.description ?? c.description, included: !!m }; }), ...inc.filter(x => !FEATURE_CATALOG.some(c => c.name === x.name)).map(x => ({ id: `c-${x.name}`, name: x.name, description: x.description ?? '', included: true, custom: true }))] : f.features };
 };
-const toPayload = (kind: ContractKind, f: F) => ({ contractNumber: f.contractNumber, signDate: f.signDate, signPlace: f.signPlace, partyA: f.partyA, partyB: f.partyB, content: f.content,
+const toPayload = (kind: ContractKind, f: F) => ({ contractNumber: f.contractNumber, signDate: f.signDate, signPlace: f.signPlace, partyA: f.partyA, partyB: f.partyB, content: { ...f.content, installments: f.installments },
   features: f.features.filter(x => x.included).map(x => ({ name: x.name, description: x.description })), kind });
 
 /** Wizard dùng chung cho Web / SEO / Tích xanh. Mọi kiểm tra dùng CÙNG hàm parseDocContract với máy chủ (máy chủ luôn kiểm tra lại). */
@@ -68,6 +71,15 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
   const patch = (fn: (x: F) => F) => setF(x => (x ? fn(x) : x));
   const setA = (k: string, v: string) => patch(x => ({ ...x, partyA: { ...x.partyA, [k]: v } }));
   const setB = (k: string, v: string) => patch(x => ({ ...x, partyB: { ...x.partyB, [k]: v } }));
+  const setInst = (i: number, p: Partial<Inst>) => patch(x => ({ ...x, installments: x.installments.map((r, k) => (k === i ? { ...r, ...p } : r)) }));
+  const addInst = () => patch(x => { // đợt cuối cũ nhường một nửa phần còn lại cho đợt mới
+    const list = x.installments; if (list.length >= MAX_INSTALLMENTS) return x;
+    const used = list.slice(0, -1).reduce((s, r) => s + (Number(r.percent.replace(',', '.')) || 0), 0), rest = Math.max(0, 100 - used), half = Math.floor(rest / 2);
+    const prev = list[list.length - 1];
+    const mid: Inst = { percent: String(half), condition: list.length > 1 && prev.condition === lastCondOf(kind!) ? condMiddle(list.length) : prev.condition };
+    return { ...x, installments: [...list.slice(0, -1), mid, { percent: '', condition: lastCondOf(kind!) }] };
+  });
+  const delInst = (i: number) => patch(x => ({ ...x, installments: x.installments.length > 1 ? x.installments.filter((_, k) => k !== i) : x.installments }));
   const setC = (k: string, v: string) => patch(x => ({ ...x, content: { ...x.content, [k]: v } }));
   // số hợp đồng tự gợi ý theo ngày ký + người đại diện Bên A cho tới khi người dùng sửa tay
   useEffect(() => { if (kind && f && !f.numberTouched) { const n = suggestContractNumber(kind, f.signDate, f.partyA.representativeName); if (n !== f.contractNumber) patch(x => ({ ...x, contractNumber: n })); } }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -79,9 +91,10 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
   }
   const amounts = useMemo(() => {
     if (!f || !kind) return null; const n = (s: string) => Number(s.replace(/\D/g, '')) || 0, c = f.content;
-    if (kind === 'web') { const v = n(c.contractValue), vat = Number(c.vatPercent) || 0; return { total: v, ...webAmounts(v, vat) }; }
-    if (kind === 'seo') { const v = n(c.contractValue); return { total: v, ...seoAmounts(v, Number(c.dot1Percent) || 0, Number(c.dot2Percent) || 0) }; }
-    const t = calcTickAmounts({ serviceFee: n(c.serviceFee), vatPercent: Number(c.vatPercent) || 0 }); return { total: t.total, vat: t.vatAmount };
+    const sched = (v: number) => seoSchedule(v, f.installments.map(x => ({ percent: Number(x.percent.replace(',', '.')) || 0, condition: x.condition })));
+    if (kind === 'web') { const v = n(c.contractValue), vat = Number(c.vatPercent) || 0; return { total: v, vat: webAmounts(v, vat).vat, schedule: sched(v) }; }
+    if (kind === 'seo') { const v = n(c.contractValue); return { total: v, schedule: sched(v) }; }
+    const t = calcTickAmounts({ serviceFee: n(c.serviceFee), vatPercent: Number(c.vatPercent) || 0 }); return { total: t.total, vat: t.vatAmount, schedule: sched(t.total) };
   }, [f, kind]);
 
   /** Trả về lỗi nếu dữ liệu chưa hợp lệ ở bước `upTo` hoặc các bước trước nó. */
@@ -104,6 +117,19 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
   if (fatal) return <div className="space-y-2"><p className="text-sm text-red-500">{fatal}</p><Link href={mode === 'edit' ? `/contracts/${id}` : '/contracts'} className="text-sm text-blue-600 underline">Quay lại</Link></div>;
   if (!f || !kind) return <p className="text-sm text-slate-500">Đang tải…</p>;
   const step = stepIx < steps.length ? steps[stepIx] : 'review', last = stepIx === steps.length;
+  const paymentUi = (
+      <div className="md:col-span-2 space-y-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-700">Phương thức thanh toán *</span>
+        <button type="button" disabled={f.installments.length >= MAX_INSTALLMENTS} onClick={addInst} className="flex h-8 items-center gap-1 rounded-lg border border-blue-200 px-3 text-sm font-medium text-blue-700 disabled:opacity-40" title="Thêm đợt thanh toán">+ Thêm đợt</button></div>
+        <p className="text-xs text-slate-500">{f.installments.length === 1 ? 'Thanh toán 1 lần 100% — hợp đồng chỉ ghi “Thanh toán 100%”. Bấm “+ Thêm đợt” để chia nhiều đợt.' : 'Đợt cuối tự lấy phần còn lại để tổng luôn đạt 100%.'}</p>
+        {f.installments.map((r, i) => { const last = i === f.installments.length - 1, single = f.installments.length === 1, row = amounts && 'schedule' in amounts ? amounts.schedule[i] : null;
+          return <div key={i} className="grid grid-cols-12 items-center gap-2 rounded-lg border border-slate-200 p-2">
+            <span className="col-span-12 text-xs font-semibold text-slate-600 md:col-span-2">{single ? 'Thanh toán 1 lần' : `Đợt ${i + 1}`}</span>
+            <div className="col-span-4 md:col-span-2"><input className={inp} type="number" inputMode="decimal" min={0} max={100} step="0.1" aria-label={`Tỷ lệ % đợt ${i + 1}`} disabled={last} value={last ? String(row?.percent ?? '') : r.percent} onChange={e => setInst(i, { percent: e.target.value })} /></div>
+            <span className="col-span-1 text-sm text-slate-500">%</span>
+            <div className="col-span-7 md:col-span-5"><input className={inp} maxLength={300} aria-label={`Thời điểm thanh toán đợt ${i + 1}`} value={r.condition} onChange={e => setInst(i, { condition: e.target.value })} /></div>
+            <span className="col-span-9 text-right text-xs text-slate-500 md:col-span-1">{row ? `${formatVnd(row.amount)} đ` : ''}</span>
+            <div className="col-span-3 flex justify-end md:col-span-1">{!single && <button type="button" onClick={() => delInst(i)} className="h-8 rounded-lg px-2 text-sm text-red-600 hover:bg-red-50" aria-label={`Xoá đợt ${i + 1}`}>Xoá</button>}</div></div>; })}</div>
+  );
   const num = (k: string, props: { min?: number; max?: number; step?: string } = {}) => <input className={inp} type="number" inputMode="decimal" {...props} value={f.content[k] ?? ''} onChange={e => setC(k, e.target.value)} />;
   const money = (k: string) => <input className={inp} inputMode="numeric" value={fmtNum(f.content[k] ?? '')} onChange={e => setC(k, e.target.value.replace(/\D/g, ''))} />;
   const txt = (k: string, max = 500) => <input className={inp} maxLength={max} value={f.content[k] ?? ''} onChange={e => setC(k, e.target.value)} />;
@@ -136,19 +162,20 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
       <L t="Tên miền *" wide><input className={inp} value={f.content.domainNote} onChange={e => setC('domainNote', e.target.value)} placeholder="Ví dụ: tenmien.vn (miễn phí năm đầu)" /></L><L t="Hosting *" wide>{txt('hostingNote')}</L><L t="Nội dung khác" wide>{txt('extraServicesNote', 1000)}</L>
       <L t="Bàn giao demo sau (ngày làm việc) *">{num('demoDays', { min: 1 })}</L><L t="Nghiệm thu trong (ngày làm việc) *">{num('acceptanceDays', { min: 1 })}</L>
       <L t="Giá trị hợp đồng (VND, đã gồm VAT) *" hint={inWords('contractValue') ?? undefined}>{money('contractValue')}</L><L t="VAT (%) *">{num('vatPercent', { min: 0, max: 100, step: '0.1' })}</L>
+      {paymentUi}
       <L t="Ngày hiệu lực" hint="Để trống = ngày ký."><input className={inp} type="date" value={f.content.effectiveDate} onChange={e => setC('effectiveDate', e.target.value)} /></L><L t="Hạn thanh lý chậm nhất" hint="Để trống = ngày ký + 30 ngày."><input className={inp} type="date" value={f.content.liquidationDate} onChange={e => setC('liquidationDate', e.target.value)} /></L></Group>}
     {step === 'content' && kind === 'seo' && <Group title="Nội dung & giá trị">
       <L t="Phạm vi từ khóa / chủ đề *" wide><textarea className={area} maxLength={1000} value={f.content.keywordsScope} onChange={e => setC('keywordsScope', e.target.value)} /></L>
       <L t="Số lượng bài viết / landing page *">{txt('articleCount', 100)}</L><L t="Tần suất báo cáo">{txt('reportFrequency', 200)}</L><L t="Timeline triển khai *" wide>{txt('timeline')}</L><L t="Yêu cầu đặc biệt khác" wide>{txt('specialRequirements', 1000)}</L>
       <L t="Giá trị hợp đồng (VND) *" hint={inWords('contractValue') ?? undefined}>{money('contractValue')}</L>
       <L t="Thuế VAT"><select className={inp} value={f.content.vatIncluded} onChange={e => setC('vatIncluded', e.target.value)}><option value="included">Đã bao gồm VAT</option><option value="excluded">Chưa bao gồm VAT</option></select></L>
-      <L t="Đợt 1 (%) *">{num('dot1Percent', { min: 0, max: 100, step: '0.1' })}</L><L t="Đợt 2 (%) *" hint={`Đợt 3 là phần còn lại: ${Math.max(0, 100 - (Number(f.content.dot1Percent) || 0) - (Number(f.content.dot2Percent) || 0))}%`}>{num('dot2Percent', { min: 0, max: 100, step: '0.1' })}</L>
-      <L t="Mốc bàn giao Đợt 2 *" wide>{txt('dot2Milestone')}</L>
+      {paymentUi}
       <L t="Lãi chậm thanh toán (%/ngày)">{num('lateInterestPercent', { min: 0, step: '0.01' })}</L><L t="Phản hồi nghiệm thu (ngày làm việc) *">{num('acceptanceDays', { min: 1 })}</L><L t="Số lần chỉnh sửa miễn phí">{num('freeRevisions', { min: 0 })}</L><L t="Thời hạn bảo mật (năm)">{num('confidentialityYears', { min: 0 })}</L>
       <L t="Ngày hiệu lực" hint="Để trống = ngày ký."><input className={inp} type="date" value={f.content.effectiveDate} onChange={e => setC('effectiveDate', e.target.value)} /></L></Group>}
     {step === 'content' && kind === 'tick' && <Group title="Nội dung & giá trị">
       <L t="Tên Fanpage cần lên Tích xanh *">{txt('fanpageName', 200)}</L><L t="Link Fanpage *"><input className={inp} maxLength={300} value={f.content.fanpageUrl} onChange={e => setC('fanpageUrl', e.target.value)} placeholder="facebook.com/tenfanpage" /></L>
       <L t="Chi phí dịch vụ (VND, chưa VAT) *" hint={inWords('serviceFee') ?? undefined}>{money('serviceFee')}</L><L t="VAT (%)" hint={`VAT: ${formatVnd(amounts?.vat ?? 0)} VNĐ — Tổng hợp đồng: ${formatVnd(total)} VNĐ`}>{num('vatPercent', { min: 0, max: 100, step: '0.1' })}</L>
+      {paymentUi}
       <L t="Số dư tối thiểu thẻ Visa (VND)">{money('minCardBalance')}</L><L t="Số ngày Via cầm Fanpage">{num('viaDays', { min: 1 })}</L><L t="Bảo hành (tháng)">{num('warrantyMonths', { min: 1 })}</L><L t="Hiệu lực hợp đồng (tháng)">{num('validityMonths', { min: 1 })}</L><L t="Hoàn tiền trong (tuần)">{num('refundWeeks', { min: 1 })}</L>
       <L t="Thỏa thuận bổ sung" wide><textarea className={area} maxLength={2000} value={f.content.additionalAgreement} onChange={e => setC('additionalAgreement', e.target.value)} /></L></Group>}
 
@@ -162,8 +189,7 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
       <dl className="grid gap-2 text-sm md:col-span-2 md:grid-cols-2"><div><dt className="text-xs text-slate-500">Loại hợp đồng</dt><dd>{KIND_LABEL[kind]}</dd></div><div><dt className="text-xs text-slate-500">Số hợp đồng</dt><dd>{f.contractNumber}</dd></div>
         <div><dt className="text-xs text-slate-500">Bên A</dt><dd>{f.partyA.companyName} — {f.partyA.representativeName}</dd></div><div><dt className="text-xs text-slate-500">Bên B</dt><dd>{f.partyB.companyName} — {f.partyB.representativeName}</dd></div>
         <div><dt className="text-xs text-slate-500">Tổng giá trị</dt><dd className="font-semibold">{formatVnd(total)} VNĐ</dd></div>
-        {kind === 'web' && amounts && 'dot1' in amounts && <div><dt className="text-xs text-slate-500">Thanh toán</dt><dd>VAT {formatVnd(amounts.vat)} · Đợt 1 {formatVnd(amounts.dot1)} · Đợt 2 {formatVnd(amounts.dot2)}</dd></div>}
-        {kind === 'seo' && amounts && 'dot3' in amounts && <div><dt className="text-xs text-slate-500">Thanh toán</dt><dd>Đợt 1 {formatVnd(amounts.dot1)} · Đợt 2 {formatVnd(amounts.dot2)} · Đợt 3 {formatVnd(amounts.dot3)}</dd></div>}</dl>
+        {amounts && <div><dt className="text-xs text-slate-500">Thanh toán</dt><dd>{kind !== 'seo' && amounts.vat !== undefined ? `VAT ${formatVnd(amounts.vat)} · ` : ''}{amounts.schedule.length === 1 ? `100% · ${formatVnd(amounts.schedule[0].amount)} VNĐ` : amounts.schedule.map(r => `Đợt ${r.index} (${r.percent}%) ${formatVnd(r.amount)}`).join(' · ')}</dd></div>}</dl>
       <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500 md:col-span-2">Sau khi lưu, hợp đồng ở trạng thái dự thảo. Bạn có thể xem PDF, gửi duyệt và gửi cho khách hàng ký ở trang chi tiết.</p></Group>}
 
     {err && <Alert>{err}</Alert>}

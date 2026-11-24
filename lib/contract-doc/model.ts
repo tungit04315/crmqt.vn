@@ -3,6 +3,7 @@
 import type { ContractDocData, ContractKind, Feature, PartyA, PartyB } from './types';
 import { addDays, addMonths } from './dates';
 import { calcTickAmounts } from './tick-model';
+import { parseInstallments, seoInstallments, seoSchedule, tickInstallments, webInstallments } from './payment';
 
 type R<T> = { ok: true; value: T } | { ok: false; error: string };
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -19,10 +20,7 @@ export const webAmounts = (value: number, vatPercent: number) => {
   const vat = Math.round((value * vatPercent) / (100 + vatPercent)), dot1 = Math.round(value / 2);
   return { vat, dot1, dot2: value - dot1 };
 };
-export const seoAmounts = (value: number, p1: number, p2: number) => {
-  const dot1 = Math.round((value * p1) / 100), dot2 = Math.round((value * p2) / 100);
-  return { dot1, dot2, dot3: value - dot1 - dot2, dot3Percent: Math.max(0, 100 - p1 - p2) };
-};
+export { seoSchedule } from './payment';
 
 // ---------- Số hợp đồng: ddMMyy + chữ cái đầu tên người đại diện Bên A + /mã loại/.... (người dùng được sửa tay) ----------
 export const initialsOf = (name: string) => (name || '').trim().split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase()).join('');
@@ -120,23 +118,24 @@ function parseDocContractRaw(kind: unknown, raw: unknown): (R<ParsedDoc> & { ste
     if (!features.length) return err('features', 'Vui lòng chọn ít nhất 1 tính năng cho website.');
     if (features.some(f => !f.description)) return err('features', 'Vui lòng điền mô tả cho tất cả tính năng đã chọn.');
     const effectiveDate = optDate(c.effectiveDate) ?? signDate, liquidationDate = optDate(c.liquidationDate) ?? addDays(signDate, 30);
-    return { ok: true, value: { data: { ...base, kind: 'web', features, content: { contractValue: value, vatPercent, demoDays, acceptanceDays, domainNote, hostingNote, extraServicesNote, effectiveDate, liquidationDate } },
+    const winst = parseInstallments(c.installments ?? webInstallments({}));
+    if (!winst.ok) return err('content', winst.error);
+    return { ok: true, value: { data: { ...base, kind: 'web', features, content: { installments: winst.value, contractValue: value, vatPercent, demoDays, acceptanceDays, domainNote, hostingNote, extraServicesNote, effectiveDate, liquidationDate } },
       value, startDate: effectiveDate, endDate: liquidationDate, title: `Hợp đồng thiết kế website – ${pa.value.companyName}` } };
   }
   if (k === 'seo') {
     const value = money(c.contractValue, 'Vui lòng nhập giá trị hợp đồng.'); if (typeof value === 'string') return err('content', value);
     const keywordsScope = s(c.keywordsScope, 1000), timeline = s(c.timeline, 500), articleCount = typeof c.articleCount === 'number' ? c.articleCount : s(c.articleCount, 100);
     if (!keywordsScope || !articleCount || !timeline) return err('content', 'Vui lòng điền đầy đủ phạm vi công việc (Phụ lục 01).');
-    const dot1Percent = dec(c.dot1Percent), dot2Percent = dec(c.dot2Percent);
-    if (!(dot1Percent >= 0 && dot2Percent >= 0) || dot1Percent + dot2Percent > 100) return err('content', 'Tổng % Đợt 1 + Đợt 2 không được vượt quá 100%.');
-    const dot2Milestone = s(c.dot2Milestone, 500); if (!dot2Milestone) return err('content', 'Vui lòng nhập mốc bàn giao Đợt 2.');
+    const inst = parseInstallments(c.installments ?? (c.dot1Percent !== undefined ? seoInstallments({ dot1Percent: dec(c.dot1Percent), dot2Percent: dec(c.dot2Percent), dot2Milestone: s(c.dot2Milestone, 500) || 'giai đoạn 1' }) : undefined));
+    if (!inst.ok) return err('content', inst.error); // dữ liệu kiểu cũ (dot1/dot2) vẫn được nhận
     const lateInterestPercent = dec(c.lateInterestPercent), acceptanceDays = num(c.acceptanceDays), freeRevisions = num(c.freeRevisions), confidentialityYears = num(c.confidentialityYears);
     if (!(lateInterestPercent >= 0)) return err('content', 'Lãi chậm thanh toán không hợp lệ.');
     if (!(acceptanceDays > 0)) return err('content', 'Thời hạn phản hồi nghiệm thu không hợp lệ.');
     if (!(freeRevisions >= 0)) return err('content', 'Số lần chỉnh sửa miễn phí không hợp lệ.');
     if (!(confidentialityYears >= 0)) return err('content', 'Thời hạn bảo mật không hợp lệ.');
     const vatIncluded = c.vatIncluded === 'excluded' ? 'excluded' : 'included', effectiveDate = optDate(c.effectiveDate) ?? signDate;
-    return { ok: true, value: { data: { ...base, kind: 'seo', content: { contractValue: value, vatIncluded, dot1Percent, dot2Percent, dot2Milestone, lateInterestPercent, acceptanceDays, confidentialityYears, freeRevisions, keywordsScope, articleCount, reportFrequency: s(c.reportFrequency, 200), timeline, specialRequirements: s(c.specialRequirements, 1000) || undefined, effectiveDate } },
+    return { ok: true, value: { data: { ...base, kind: 'seo', content: { contractValue: value, vatIncluded, installments: inst.value, lateInterestPercent, acceptanceDays, confidentialityYears, freeRevisions, keywordsScope, articleCount, reportFrequency: s(c.reportFrequency, 200), timeline, specialRequirements: s(c.specialRequirements, 1000) || undefined, effectiveDate } },
       value, startDate: effectiveDate, endDate: seoEndDate(effectiveDate, timeline), title: `Hợp đồng dịch vụ SEO – ${pa.value.companyName}` } };
   }
   const fanpageName = s(c.fanpageName, 200), fanpageUrl = s(c.fanpageUrl, 300);
@@ -151,6 +150,8 @@ function parseDocContractRaw(kind: unknown, raw: unknown): (R<ParsedDoc> & { ste
   if (!(validityMonths >= 1)) return err('content', 'Hiệu lực hợp đồng phải từ 1 tháng trở lên.');
   if (!(refundWeeks >= 1)) return err('content', 'Thời hạn hoàn tiền phải từ 1 tuần trở lên.');
   const total = calcTickAmounts({ serviceFee, vatPercent }).total;
-  return { ok: true, value: { data: { ...base, kind: 'tick', content: { fanpageName, fanpageUrl, serviceFee, vatPercent, minCardBalance, viaDays, warrantyMonths, validityMonths, refundWeeks, additionalAgreement: s(c.additionalAgreement, 2000) || undefined } },
+  const tinst = parseInstallments(c.installments ?? tickInstallments({}));
+  if (!tinst.ok) return err('content', tinst.error);
+  return { ok: true, value: { data: { ...base, kind: 'tick', content: { installments: tinst.value, fanpageName, fanpageUrl, serviceFee, vatPercent, minCardBalance, viaDays, warrantyMonths, validityMonths, refundWeeks, additionalAgreement: s(c.additionalAgreement, 2000) || undefined } },
     value: total, startDate: signDate, endDate: addMonths(signDate, validityMonths), title: `Hợp đồng Tích xanh Meta – ${fanpageName}` } };
 }
