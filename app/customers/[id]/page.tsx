@@ -1,4 +1,5 @@
 'use client';
+import { confirmDelete, notify } from '@/components/ui/notify';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import CustomerOpportunities from '@/components/opportunities/CustomerOpportunities';
@@ -23,8 +24,9 @@ export default function CustomerDetail() {
   if (c === undefined) return <p className="text-sm text-slate-500">Đang tải…</p>;
   if (!c || !profile) return <p className="text-sm text-slate-500">Không tìm thấy khách hàng hoặc bạn không có quyền xem.</p>;
   async function remove() {
-    if (!confirm(`Xóa khách hàng ${c!.name}? Dữ liệu được xóa mềm.`)) return;
-    await softDeleteCustomer(profile!, id); router.replace('/customers');
+    if (!(await confirmDelete(`khách hàng ${c!.name}`, 'Dữ liệu được xóa mềm.'))) return;
+    try { await softDeleteCustomer(profile!, id); notify.success(`Đã xóa khách hàng “${c!.name}”.`); router.replace('/customers'); }
+    catch { notify.error('Không xóa được khách hàng. Vui lòng kiểm tra quyền hoặc kết nối.', 'Xóa thất bại'); }
   }
   const fmt = (t?: { toDate: () => Date } | null) => t ? t.toDate().toLocaleString('vi-VN') : '';
   return (<div className="space-y-4">

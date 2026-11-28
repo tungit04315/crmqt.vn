@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useState } from 'react';
 import { ChevronDown, Download, FileUp, Loader2, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,11 +28,15 @@ export default function ImportExport({ customers, exportRows, exportLabel, group
   }
   async function run() {
     if (!profile || !valid.length || busy) return; setBusy(true);
-    try { setResult(await importCustomers(profile, valid.map(r => r.data!), setDone)); onImported(); } finally { setBusy(false); }
+    try {
+      const res = await importCustomers(profile, valid.map(r => r.data!), setDone); setResult(res); onImported();
+      if (res.failed > 0) notify.warning(`Đã nhập ${res.created} khách hàng, ${res.failed} dòng không lưu được.`, 'Nhập dữ liệu chưa hoàn tất');
+      else notify.success(`Đã nhập ${res.created} khách hàng.`, 'Nhập dữ liệu thành công');
+    } catch { notify.error('Nhập khách hàng không thành công. Vui lòng thử lại.', 'Nhập dữ liệu thất bại'); } finally { setBusy(false); }
   }
   const exp = async (fmt: 'xlsx' | 'csv') => {
     setMenu(false); const m = exportMatrix(exportRows, groupNames); const name = `khach-hang-${stamp()}.${fmt}`;
-    try { fmt === 'xlsx' ? await downloadXlsx(m, name) : downloadCsv(m, name); } catch { alert('Không xuất được tệp. Hãy thử định dạng CSV.'); }
+    try { fmt === 'xlsx' ? await downloadXlsx(m, name) : downloadCsv(m, name); notify.success(`Đã xuất ${exportRows.length} khách hàng (${fmt.toUpperCase()}).`, 'Xuất tệp thành công'); } catch { notify.error('Không xuất được tệp. Hãy thử định dạng CSV.', 'Xuất tệp thất bại'); }
   };
   const btn = 'flex h-9 items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 text-sm font-medium text-blue-700 hover:bg-blue-50';
   return (<>

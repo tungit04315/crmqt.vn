@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Info, LayoutGrid, List as ListIcon, Plus } from 'lucide-react';
@@ -19,7 +20,7 @@ export default function PipelineBoard() {
   const { profile } = useAuth(); const { items, config, can, truncated, error, setError, load, patch } = usePipelineData();
   const [view, setView] = useState<'kanban' | 'list'>('kanban');
   const [q, setQ] = useState(''); const [owner, setOwner] = useState(''); const [dept, setDept] = useState(''); const [period, setPeriod] = useState<Period>('all');
-  const [dragId, setDragId] = useState<string | null>(null); const [hover, setHover] = useState<string | null>(null); const [notice, setNotice] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null); const [hover, setHover] = useState<string | null>(null);
   const [needNote, setNeedNote] = useState<{ o: OpportunityDto; stageId: string } | null>(null); const [note, setNote] = useState('');
   const [closing, setClosing] = useState<{ id: string; result: 'won' | 'lost' } | null>(null); const [probEdit, setProbEdit] = useState<{ id: string; v: number } | null>(null);
 
@@ -39,25 +40,25 @@ export default function PipelineBoard() {
     patch({ ...o, stageId, stageName: st.name, probability: st.probability }); // cập nhật ngay trên giao diện, hoàn tác nếu máy chủ từ chối
     try {
       const r = await api<{ opportunity: OpportunityDto }>(`/api/opportunities/${o.id}/stage`, { method: 'POST', json: { stageId, note: why, version: o.version } });
-      patch(r.opportunity); setNotice(`Đã chuyển “${o.title}” sang “${st.name}” (xác suất ${st.probability}%)`); setError(null);
+      patch(r.opportunity); notify.success(`Đã chuyển “${o.title}” sang “${st.name}” (xác suất ${st.probability}%).`, 'Đã chuyển giai đoạn'); setError(null);
     } catch (e) {
       patch(o);
       if (e instanceof ApiError && e.code === 'needs-note') { setNote(''); setNeedNote({ o, stageId }); }
-      else if (e instanceof ApiError && e.code === 'conflict') { setError(e.message); load(); }
-      else setError(e instanceof ApiError ? e.message : 'Không chuyển được giai đoạn.');
+      else if (e instanceof ApiError && e.code === 'conflict') { notify.warning(e.message, 'Dữ liệu đã thay đổi'); load(); }
+      else notify.error(e instanceof ApiError ? e.message : 'Không chuyển được giai đoạn.', 'Chuyển giai đoạn thất bại');
     }
   }
   function drop(key: string) {
     const o = all.find(i => i.id === dragId); setDragId(null); setHover(null); if (!o) return;
-    if (o.status !== 'open') return setError('Cơ hội đã đóng. Chỉ quản lý mới mở lại được tại trang chi tiết.');
-    if (!canMove(o)) return setError('Bạn không có quyền chuyển cơ hội này.');
+    if (o.status !== 'open') return notify.warning('Cơ hội đã đóng. Chỉ quản lý mới mở lại được tại trang chi tiết.', 'Không thể chuyển giai đoạn');
+    if (!canMove(o)) return notify.warning('Bạn không có quyền chuyển cơ hội này.', 'Không đủ quyền');
     if (key === 'won' || key === 'lost') return setClosing({ id: o.id, result: key });
     move(o, key);
   }
   async function saveProb() {
     if (!probEdit) return; const o = all.find(i => i.id === probEdit.id); if (!o) return;
-    try { const r = await api<{ opportunity: OpportunityDto }>(`/api/opportunities/${o.id}/probability`, { method: 'POST', json: { probability: probEdit.v, version: o.version } }); patch(r.opportunity); setProbEdit(null); setNotice('Đã cập nhật xác suất.'); }
-    catch (e) { setError(e instanceof ApiError ? e.message : 'Không cập nhật được xác suất.'); if (e instanceof ApiError && e.code === 'conflict') load(); }
+    try { const r = await api<{ opportunity: OpportunityDto }>(`/api/opportunities/${o.id}/probability`, { method: 'POST', json: { probability: probEdit.v, version: o.version } }); patch(r.opportunity); setProbEdit(null); notify.success('Đã cập nhật xác suất.'); }
+    catch (e) { notify.error(e instanceof ApiError ? e.message : 'Không cập nhật được xác suất.', 'Cập nhật xác suất thất bại'); if (e instanceof ApiError && e.code === 'conflict') load(); }
   }
   const stageSelect = (o: OpportunityDto, stages: Stage[]) => (<select value={o.status === 'open' ? o.stageId : ''} aria-label="Chuyển giai đoạn" className="h-7 w-full rounded border border-slate-200 bg-white px-1 text-[11px]"
     onChange={e => { const v = e.target.value; if (v === 'won' || v === 'lost') setClosing({ id: o.id, result: v }); else if (v) move(o, v); }}>
@@ -99,7 +100,6 @@ export default function PipelineBoard() {
       {depts.length > 1 && <select className={sc} value={dept} onChange={e => setDept(e.target.value)}><option value="">Tất cả phòng ban</option>{depts.map(d => <option key={d || '__none'} value={d || '__none'}>{d || 'Không thuộc phòng ban'}</option>)}</select>}
       <select className={sc} value={period} onChange={e => setPeriod(e.target.value as Period)}>{Object.entries(PERIOD_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
     {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-xl bg-red-50 p-3 text-sm text-red-600"><span>{error}</span><button onClick={() => setError(null)} aria-label="Đóng">✕</button></div>}
-    {notice && !error && <div role="status" className="flex items-start justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700"><span>{notice}</span><button onClick={() => setNotice(null)} aria-label="Đóng">✕</button></div>}
     {truncated && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-700">Chỉ hiển thị 1.000 cơ hội mới nhất trong phạm vi của bạn.</p>}
     {board && <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[['Đang mở', String(sum('count'))], ['Giá trị đang mở', compactVnd(sum('value'))], ['Dự báo (có trọng số)', compactVnd(sum('weighted'))], ['Đã thành công', `${board.won.count} · ${compactVnd(board.won.value)}`]].map(([l, v]) =>
       <div key={l} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="text-xs text-slate-500">{l}</div><b className="text-xl">{v}</b></div>)}</div>}

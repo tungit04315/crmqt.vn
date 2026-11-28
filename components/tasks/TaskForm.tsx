@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import CustomerPicker from '@/components/opportunities/CustomerPicker';
@@ -39,12 +40,13 @@ export default function TaskForm({ meta, initial, onDone, onClose }: { meta: Tas
       contractId: contractId || null, projectId: projectId || null, startAt: fromLocalInput(startAt), deadlineAt: fromLocalInput(deadlineAt), estimatedMinutes: est === '' ? null : Number(est),
     };
     try {
-      if (edit) { await api(`/api/tasks/${initial!.id}`, { method: 'PATCH', json: { ...payload, version: initial!.version } }); onDone(initial!.id); }
+      if (edit) { await api(`/api/tasks/${initial!.id}`, { method: 'PATCH', json: { ...payload, version: initial!.version } }); notify.success(`Đã cập nhật công việc “${title.trim()}”.`); onDone(initial!.id); }
       else {
         const r = await api<{ id: string }>('/api/tasks', { method: 'POST', json: { ...payload, requestId, status, checklist: checklist.split('\n').map(x => x.trim()).filter(Boolean), links } });
+        notify.success(`Đã tạo công việc “${title.trim()}”.`);
         onDone(r.id);
       }
-    } catch (x) { setErr(errMsg(x)); setBusy(false); }
+    } catch (x) { const m = errMsg(x); setErr(m); notify.error(m, 'Lưu công việc thất bại'); setBusy(false); }
   }
 
   return (<form onSubmit={submit} className="space-y-4">

@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
@@ -21,9 +22,9 @@ export default function LeadForm() {
     setBusy(true); setErr(null);
     try {
       const dup = await findLeadDuplicate(profile.organizationId, x);
-      if (dup) { setErr(`Lead đã tồn tại: ${dup.code} – ${dup.name}.`); return; }
-      router.replace(`/leads/${await createLead(profile, x)}`);
-    } catch { setErr('Không lưu được Lead. Vui lòng kiểm tra quyền hoặc kết nối.'); } finally { setBusy(false); }
+      if (dup) { const m = `Lead đã tồn tại: ${dup.code} – ${dup.name}.`; setErr(m); notify.warning(m, 'Lead bị trùng'); return; }
+      const newId = await createLead(profile, x); notify.success(`Đã tạo Lead “${x.name}”.`); router.replace(`/leads/${newId}`);
+    } catch { const m = 'Không lưu được Lead. Vui lòng kiểm tra quyền hoặc kết nối.'; setErr(m); notify.error(m, 'Lưu Lead thất bại'); } finally { setBusy(false); }
   }
   return (<form onSubmit={submit} noValidate className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
     {err && <div role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-600">{err}</div>}

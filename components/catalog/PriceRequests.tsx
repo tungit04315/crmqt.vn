@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog } from '@/components/ui/notify';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,7 +21,7 @@ export default function PriceRequests() {
   if (denied) return <Denied />;
   const actor = profile ? { uid: profile.uid, role: profile.role } : null;
   async function cancel(r: PriceRequestDto) {
-    if (!confirm(`Hủy yêu cầu đổi giá cho ${r.itemCode}?`)) return; setMsg(null);
+    if (!(await confirmDialog({ title: 'Hủy yêu cầu đổi giá?', message: `Yêu cầu đổi giá cho ${r.itemCode} sẽ bị hủy.`, confirmText: 'Hủy yêu cầu', cancelText: 'Giữ lại', danger: true }))) return; setMsg(null);
     try { await api(`/api/catalog/price-requests/${r.id}`, { method: 'POST', json: { decision: 'cancel' } }); reload(); } catch (e) { setMsg(errMsg(e, 'Không hủy được yêu cầu.')); reload(); }
   }
   const rows = data?.items ?? [];

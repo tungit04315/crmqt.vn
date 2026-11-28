@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog, confirmDelete } from '@/components/ui/notify';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -21,9 +22,9 @@ export default function PriceLists() {
     && (!on || ((!l.startDate || l.startDate <= on) && (!l.endDate || l.endDate >= on)))), [data, q, state, on]);
   if (denied) return <Denied />;
   async function act(fn: () => Promise<unknown>, fallback: string) { if (busy) return; setBusy(true); setMsg(null); try { await fn(); reload(); } catch (e) { setMsg(errMsg(e, fallback)); reload(); } finally { setBusy(false); } }
-  const dup = (l: PriceListDto) => confirm(`Nhân bản “${l.name}” kèm ${l.itemCount} mặt hàng?`) && act(async () => { const r = await api<{ id: string }>(`/api/catalog/price-lists/${l.id}/duplicate`, { method: 'POST', json: { requestId: newRequestId() } }); router.push(`/products/price-lists/${r.id}`); }, 'Không nhân bản được.');
+  const dup = async (l: PriceListDto) => (await confirmDialog({ title: 'Nhân bản bảng giá?', message: `Nhân bản “${l.name}” kèm ${l.itemCount} mặt hàng?`, confirmText: 'Nhân bản' })) && act(async () => { const r = await api<{ id: string }>(`/api/catalog/price-lists/${l.id}/duplicate`, { method: 'POST', json: { requestId: newRequestId() } }); router.push(`/products/price-lists/${r.id}`); }, 'Không nhân bản được.');
   const toggle = (l: PriceListDto) => act(() => api(`/api/catalog/price-lists/${l.id}/status`, { method: 'POST', json: { status: l.status === 'active' ? 'inactive' : 'active', version: l.version } }), 'Không đổi được trạng thái.');
-  const del = (l: PriceListDto) => confirm(`Xóa bảng giá “${l.name}”? Thao tác này không hoàn tác được trên giao diện.`) && act(() => api(`/api/catalog/price-lists/${l.id}`, { method: 'DELETE', json: { version: l.version } }), 'Không xóa được bảng giá.');
+  const del = async (l: PriceListDto) => (await confirmDelete(`bảng giá “${l.name}”`, 'Thao tác này không hoàn tác được trên giao diện.')) && act(() => api(`/api/catalog/price-lists/${l.id}`, { method: 'DELETE', json: { version: l.version } }), 'Không xóa được bảng giá.');
   const exportList = () => downloadXlsx([['Mã', 'Tên bảng giá', 'Loại', 'Phạm vi', 'Ngày bắt đầu', 'Ngày kết thúc', 'Số mặt hàng', 'Trạng thái', 'Người tạo'], ...rows.map(l => [l.code, l.name, LIST_TYPE_LABEL[l.type], l.customerGroupNames.join(', ') || l.scopeNote, l.startDate ?? '', l.endDate ?? '', String(l.itemCount), LIST_STATE_LABEL[l.state], l.createdByName])], `bang-gia-${stamp()}.xlsx`).catch(() => setMsg('Không xuất được tệp.'));
   const ib = 'text-slate-500 hover:text-blue-600 disabled:opacity-40';
   return (<div className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold text-slate-900">Bảng giá</h1><p className="text-sm text-slate-500">Quản lý các bảng giá theo chính sách kinh doanh.</p></div>

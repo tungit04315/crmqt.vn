@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useState, type ReactNode } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Alert, area, FormFooter, inp, L } from '@/components/ui/form';
@@ -23,7 +24,7 @@ export default function Dlg({ title, fields, submitLabel, danger, intro, onClose
       else if (s.trim()) out[f.key] = s.trim(); // ô trống = không gửi (nghĩa là "không đổi"/"không có"), tránh ghi đè bằng chuỗi rỗng
     }
     setBusy(true); setErr(null);
-    try { await onSubmit(out); } catch (x) { setErr(errMsg(x)); setBusy(false); }
+    try { await onSubmit(out); } catch (x) { const m = errMsg(x); setErr(m); notify.error(m, 'Thao tác thất bại'); setBusy(false); }
   }
   return (<Modal title={title} onClose={onClose} wide={fields.some(f => f.wide)}><form onSubmit={submit} className="space-y-3">
     {intro && <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{intro}</div>}

@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useEffect, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -32,8 +33,8 @@ export default function ActivityForm({ customers, fixedCustomerId, initial, onCl
     const c = contacts.find(x => x.id === contactId);
     const input = { customerId, contactId: c?.id ?? null, contactName: c?.name ?? '', type, title, content, result, occurredAt: v.occurredAt!, nextFollowUpAt: v.nextFollowUpAt };
     setBusy(true); setErr(null);
-    try { initial ? await updateActivity(initial.id, input) : await createActivity(profile, input); onSaved(); }
-    catch { setErr('Không lưu được tương tác. Vui lòng kiểm tra quyền hoặc kết nối.'); } finally { setBusy(false); }
+    try { initial ? await updateActivity(initial.id, input) : await createActivity(profile, input); notify.success(initial ? 'Đã cập nhật tương tác.' : 'Đã ghi nhận tương tác.'); onSaved(); }
+    catch { const m = 'Không lưu được tương tác. Vui lòng kiểm tra quyền hoặc kết nối.'; setErr(m); notify.error(m, 'Lưu tương tác thất bại'); } finally { setBusy(false); }
   }
   return (<div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"><form onSubmit={submit} noValidate className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
     <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{initial ? `Sửa tương tác ${initial.code}` : 'Thêm tương tác'}</h2><button type="button" onClick={onClose} aria-label="Đóng"><X size={18} /></button></div>

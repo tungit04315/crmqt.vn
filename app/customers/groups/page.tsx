@@ -1,4 +1,5 @@
 'use client';
+import { confirmDelete, notify } from '@/components/ui/notify';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -28,13 +29,13 @@ export default function GroupsPage() {
     if (!v.name) return setErr('Vui lòng nhập tên nhóm.');
     if (rows?.some(g => g.id !== form.id && g.name.toLowerCase() === v.name.toLowerCase())) return setErr('Tên nhóm đã tồn tại.');
     setBusy(true); setErr(null);
-    try { form.id ? await updateGroup(form.id, v) : await createGroup(profile, v); setForm(null); await load(); }
-    catch { setErr('Không lưu được nhóm.'); } finally { setBusy(false); }
+    try { form.id ? await updateGroup(form.id, v) : await createGroup(profile, v); notify.success(`${form.id ? 'Đã cập nhật' : 'Đã tạo'} nhóm “${v.name}”.`); setForm(null); await load(); }
+    catch { setErr('Không lưu được nhóm.'); notify.error('Không lưu được nhóm.', 'Lưu nhóm thất bại'); } finally { setBusy(false); }
   }
   async function remove(g: CustomerGroup) {
-    if (!profile || !confirm(`Xóa nhóm “${g.name}”?`)) return;
-    try { if (await deleteGroup(g.id, profile.organizationId) === 'not-empty') setErr(`Nhóm “${g.name}” còn khách hàng. Hãy gỡ hết khách hàng trước khi xóa.`); else { setErr(null); await load(); } }
-    catch { setErr('Không xóa được nhóm.'); }
+    if (!profile || !(await confirmDelete(`nhóm “${g.name}”`))) return;
+    try { if (await deleteGroup(g.id, profile.organizationId) === 'not-empty') { const m = `Nhóm “${g.name}” còn khách hàng. Hãy gỡ hết khách hàng trước khi xóa.`; setErr(m); notify.warning(m, 'Chưa thể xóa nhóm'); } else { setErr(null); notify.success(`Đã xóa nhóm “${g.name}”.`); await load(); } }
+    catch { setErr('Không xóa được nhóm.'); notify.error('Không xóa được nhóm.', 'Xóa thất bại'); }
   }
   const list = (rows ?? []).filter(g => !q || [g.name, g.code].some(x => x.toLowerCase().includes(q.toLowerCase())));
   const total = Object.values(count).reduce((a, b) => a + b, 0);

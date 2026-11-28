@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
@@ -48,5 +49,5 @@ export default function ContractChildLists({ kind, type, title, desc }: { kind: 
     {act && <Dlg title={`${act.decision === 'approve' ? 'Duyệt' : act.decision === 'reject' ? 'Từ chối' : 'Hủy'} yêu cầu ${REQ_TYPE_LABEL[act.r.type].toLowerCase()} – ${act.r.contractCode}`}
       submitLabel={act.decision === 'approve' ? 'Duyệt và áp dụng' : act.decision === 'reject' ? 'Từ chối' : 'Hủy yêu cầu'} danger={act.decision !== 'approve'} intro={act.decision === 'approve' ? `Hợp đồng sẽ được cập nhật ngay: ${reqSummary(act.r)}.` : undefined}
       fields={[{ key: 'note', label: 'Ghi chú', type: 'textarea', required: act.decision === 'reject' }]} onClose={() => setAct(null)}
-      onSubmit={async v => { await api(`/api/contracts/requests/${act.r.id}`, { method: 'POST', json: { decision: act.decision, ...v } }); setAct(null); await load(); }} />}</div>);
+      onSubmit={async v => { await api(`/api/contracts/requests/${act.r.id}`, { method: 'POST', json: { decision: act.decision, ...v } }); notify.success(act.decision === 'approve' ? 'Đã duyệt và áp dụng yêu cầu.' : act.decision === 'reject' ? 'Đã từ chối yêu cầu.' : 'Đã hủy yêu cầu.'); setAct(null); await load(); }} />}</div>);
 }

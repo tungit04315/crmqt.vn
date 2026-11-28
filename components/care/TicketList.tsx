@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Download, Plus, RefreshCw, Search } from 'lucide-react';
@@ -60,7 +61,7 @@ export default function TicketList({ view }: { view: TicketView }) {
   const allChecked = rows.length > 0 && rows.every(r => picked.has(r.id));
   const cards: [string, string, boolean?][] = stats ? [['Tổng yêu cầu', String(stats.total)], ['Yêu cầu mới', String(stats.new)], ['Đang xử lý', String(stats.inProgress)], ['Chờ phản hồi', String(stats.waiting)], ['Đã giải quyết', String(stats.resolved)], ['Quá hạn SLA', `${stats.breached}${stats.breachedCapped ? '+' : ''}`, stats.breached > 0]] : [];
 
-  async function exportCsv() { setExporting(true); try { await download(`/api/care/tickets/export?${sig}`, `yeu-cau-ho-tro-${today()}.csv`); } catch (e) { alert(e instanceof ApiError ? e.message : 'Không xuất được dữ liệu.'); } finally { setExporting(false); } }
+  async function exportCsv() { setExporting(true); try { await download(`/api/care/tickets/export?${sig}`, `yeu-cau-ho-tro-${today()}.csv`); } catch (e) { notify.error(e instanceof ApiError ? e.message : 'Không xuất được dữ liệu.', 'Xuất dữ liệu thất bại'); } finally { setExporting(false); } }
   const refresh = () => { load(); loadStats(); };
 
   return (<div className="space-y-4">

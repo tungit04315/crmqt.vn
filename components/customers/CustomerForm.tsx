@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
@@ -29,10 +30,10 @@ export default function CustomerForm({ id, initial }: { id?: string; initial?: C
     setBusy(true); setErr(null);
     try {
       const dup = await findDuplicate(profile.organizationId, x, id);
-      if (dup) { setErr(`Nghi trùng với khách hàng ${dup.code} – ${dup.name} (trùng MST/SĐT/email).`); return; }
-      if (id) { await updateCustomer(profile, id, x); router.replace(`/customers/${id}`); }
-      else router.replace(`/customers/${await createCustomer(profile, x)}`);
-    } catch { setErr('Không lưu được dữ liệu. Vui lòng kiểm tra quyền hoặc kết nối.'); } finally { setBusy(false); }
+      if (dup) { const m = `Nghi trùng với khách hàng ${dup.code} – ${dup.name} (trùng MST/SĐT/email).`; setErr(m); notify.warning(m, 'Nghi trùng khách hàng'); return; }
+      if (id) { await updateCustomer(profile, id, x); notify.success(`Đã cập nhật khách hàng “${x.name}”.`); router.replace(`/customers/${id}`); }
+      else { const newId = await createCustomer(profile, x); notify.success(`Đã tạo khách hàng “${x.name}”.`); router.replace(`/customers/${newId}`); }
+    } catch { const m = 'Không lưu được dữ liệu. Vui lòng kiểm tra quyền hoặc kết nối.'; setErr(m); notify.error(m, 'Lưu khách hàng thất bại'); } finally { setBusy(false); }
   }
   return (<form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" noValidate>
     {err && <div role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-600">{err}</div>}

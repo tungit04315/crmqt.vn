@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog, notify } from '@/components/ui/notify';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -36,13 +37,13 @@ export default function LeadDetail() {
   if (lead === undefined) return <p className="text-sm text-slate-500">Đang tải…</p>;
   if (!lead || !profile) return <p className="text-sm text-slate-500">Không tìm thấy Lead hoặc bạn không có quyền xem.</p>;
 
-  async function status(s: LeadStatus) { setErr(null); try { await setLeadStatus(id, s); await load(); } catch { setErr('Không cập nhật được trạng thái.'); } }
+  async function status(s: LeadStatus) { setErr(null); try { await setLeadStatus(id, s); notify.success(`Đã chuyển trạng thái Lead sang “${LEAD_STATUS[s]}”.`); await load(); } catch { setErr('Không cập nhật được trạng thái.'); notify.error('Không cập nhật được trạng thái.', 'Thao tác thất bại'); } }
   async function convert(existingId?: string) {
     if (busy || !lead || !profile) return; setBusy(true); setErr(null);
     try {
       if (!existingId) { const d = await findDuplicate(profile.organizationId, leadToCustomerInput(lead)); if (d) { setDup(d); return; } }
-      router.replace(`/customers/${await convertLead(profile, lead, existingId)}`);
-    } catch (e) { setErr((e as Error).message === 'converted' ? 'Lead này đã được chuyển đổi.' : 'Chuyển đổi không thành công. Dữ liệu chưa bị thay đổi.'); } finally { setBusy(false); }
+      const cid = await convertLead(profile, lead, existingId); notify.success('Đã chuyển Lead thành khách hàng.'); router.replace(`/customers/${cid}`);
+    } catch (e) { const m = (e as Error).message === 'converted' ? 'Lead này đã được chuyển đổi.' : 'Chuyển đổi không thành công. Dữ liệu chưa bị thay đổi.'; setErr(m); notify.error(m, 'Chuyển đổi thất bại'); } finally { setBusy(false); }
   }
   const done = lead.status === 'converted', lost = lead.status === 'lost';
   const initials = lead.name.split(' ').slice(-2).map(w => w[0]).join('').toUpperCase();
@@ -86,7 +87,7 @@ export default function LeadDetail() {
             {lead.status === 'new' && <button onClick={() => status('contacting')} className={`${btn} bg-blue-600 text-white hover:bg-blue-700`}>Bắt đầu liên hệ</button>}
             {lead.status === 'contacting' && <button onClick={() => status('qualified')} className={`${btn} bg-blue-600 text-white hover:bg-blue-700`}>Xác minh nhu cầu</button>}
             {lost && <button onClick={() => status('new')} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Mở lại Lead</button>}
-            {!lost && <button onClick={() => confirm('Đánh dấu Lead không tiềm năng?') && status('lost')} className={`${btn} border border-red-200 text-red-600 hover:bg-red-50`}>Không tiềm năng</button>}</>}
+            {!lost && <button onClick={async () => (await confirmDialog({ title: 'Lead không tiềm năng', message: 'Đánh dấu Lead này là không tiềm năng?', confirmText: 'Đánh dấu', danger: true })) && status('lost')} className={`${btn} border border-red-200 text-red-600 hover:bg-red-50`}>Không tiềm năng</button>}</>}
           {lead.status === 'new' || lead.status === 'contacting' ? <p className="pt-1 text-[11px] text-slate-400">Chuyển đổi chỉ khả dụng khi Lead đã được xác minh nhu cầu.</p> : null}</div></Section>
         <Section title="Thông tin hệ thống"><div className="space-y-3">
           <Field icon={Target} label="Mã Lead" value={lead.code} />

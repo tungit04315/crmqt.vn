@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Download, Plus, RefreshCw, Search } from 'lucide-react';
@@ -54,7 +55,7 @@ export default function TaskList({ view }: { view: TaskView }) {
     try { const r = await api<TaskListRes>(`/api/tasks?${qs}&cursor=${encodeURIComponent(page.next)}`); setPage(p => p && ({ ...p, items: [...p.items, ...r.items], next: r.nextCursor, partial: r.partial })); }
     catch (e) { setFail({ sig, message: errMsg(e) }); } finally { setMoreBusy(false); }
   }
-  async function exportCsv() { setExporting(true); try { await download(`/api/tasks/export?${qs}`, 'cong-viec.csv'); } catch (e) { setFail({ sig, message: errMsg(e) }); } finally { setExporting(false); } }
+  async function exportCsv() { setExporting(true); try { await download(`/api/tasks/export?${qs}`, 'cong-viec.csv'); notify.success('Đã tải xuống danh sách công việc (CSV).', 'Xuất tệp thành công'); } catch (e) { notify.error(errMsg(e), 'Xuất tệp thất bại'); } finally { setExporting(false); } }
 
   return (<div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -112,7 +113,12 @@ function BulkDialog({ kind, meta, ids, onClose, onDone }: { kind: 'assign' | 'pr
   const [status, setStatus] = useState(open[0]?.key ?? ''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [res, setRes] = useState<BulkRes | null>(null);
   async function go(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr('');
-    try { setRes(await api<BulkRes>('/api/tasks/bulk', { method: 'POST', json: { ids, action: kind, ownerUid, priority, status } })); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+    try {
+      const r = await api<BulkRes>('/api/tasks/bulk', { method: 'POST', json: { ids, action: kind, ownerUid, priority, status } }); setRes(r);
+      const what = kind === 'assign' ? 'Đã chuyển người thực hiện' : kind === 'priority' ? 'Đã đổi mức độ ưu tiên' : 'Đã cập nhật trạng thái';
+      if (r.failed > 0) notify.warning(`${what}: thành công ${r.succeeded}, không thực hiện được ${r.failed} công việc.`, 'Hoàn tất một phần');
+      else notify.success(`${what} cho ${r.succeeded} công việc.`);
+    } catch (x) { const m = errMsg(x); setErr(m); notify.error(m, 'Thao tác hàng loạt thất bại'); } finally { setBusy(false); }
   }
   const title = kind === 'assign' ? 'Chuyển người thực hiện' : kind === 'priority' ? 'Đổi mức độ ưu tiên' : 'Cập nhật trạng thái';
   return (<Modal title={`${title} (${ids.length} công việc)`} onClose={res ? onDone : onClose}>

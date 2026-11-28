@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog, notify } from '@/components/ui/notify';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -21,9 +22,9 @@ export default function OpportunityDetailPage() {
   if (fatal) return <div className="space-y-2"><p className="text-sm text-red-500">{err}</p><Link href="/opportunities" className="text-sm text-blue-600">← Danh sách cơ hội</Link></div>;
   if (!d) return <p className="text-sm text-slate-500">Đang tải…</p>;
   const o = d.opportunity, can = d.can;
-  async function act(path: string, method: string, ask: string, after?: () => void) {
-    if (!confirm(ask)) return; setErr(null);
-    try { await api(path, { method }); after ? after() : await load(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Thao tác không thành công.'); }
+  async function act(path: string, method: string, ask: string, okMsg: string, after?: () => void) {
+    if (!(await confirmDialog(ask))) return; setErr(null);
+    try { await api(path, { method }); notify.success(okMsg); after ? after() : await load(); } catch (e) { const m = e instanceof ApiError ? e.message : 'Thao tác không thành công.'; setErr(m); notify.error(m, 'Thao tác thất bại'); }
   }
   const btn = 'flex h-10 w-full items-center justify-center rounded-lg px-4 text-sm font-medium transition';
   return (<div className="space-y-4">
@@ -46,8 +47,8 @@ export default function OpportunityDetailPage() {
           <button onClick={() => setDlg('lost')} className={`${btn} border border-red-200 text-red-600 hover:bg-red-50`}>Đánh dấu thất bại</button></>}
         {can.edit && <Link href={`/opportunities/${id}/edit`} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Chỉnh sửa</Link>}
         {can.assign && <button onClick={() => setDlg('assign')} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Phân công người phụ trách</button>}
-        {can.reopen && <button onClick={() => act(`/api/opportunities/${id}/reopen`, 'POST', 'Mở lại cơ hội này?')} className={`${btn} border border-amber-200 text-amber-700 hover:bg-amber-50`}>Mở lại cơ hội</button>}
-        {can.remove && <button onClick={() => act(`/api/opportunities/${id}`, 'DELETE', `Xóa cơ hội ${o.code}?`, () => router.replace('/opportunities'))} className={`${btn} text-red-600 hover:bg-red-50`}>Xóa cơ hội</button>}
+        {can.reopen && <button onClick={() => act(`/api/opportunities/${id}/reopen`, 'POST', 'Mở lại cơ hội này?', 'Đã mở lại cơ hội.')} className={`${btn} border border-amber-200 text-amber-700 hover:bg-amber-50`}>Mở lại cơ hội</button>}
+        {can.remove && <button onClick={() => act(`/api/opportunities/${id}`, 'DELETE', `Xóa cơ hội ${o.code}?`, `Đã xóa cơ hội ${o.code}.`, () => router.replace('/opportunities'))} className={`${btn} text-red-600 hover:bg-red-50`}>Xóa cơ hội</button>}
         {!Object.values(can).some(Boolean) && <p className="text-xs text-slate-400">Bạn chỉ có quyền xem cơ hội này.</p>}</div></Section></div></div>
     {dlg === 'assign' && <AssignDialog id={id} currentOwner={o.ownerName} onClose={() => setDlg(null)} onDone={() => { setDlg(null); load(); }} />}
     {(dlg === 'won' || dlg === 'lost') && <CloseDialog id={id} result={dlg} onClose={() => setDlg(null)} onDone={() => { setDlg(null); load(); }} />}</div>);

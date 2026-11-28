@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Download, Plus, Search } from 'lucide-react';
@@ -26,7 +27,7 @@ export default function ContractList({ view }: { view?: string }) {
   const sc = 'h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs';
   return (<div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold text-slate-900">{VIEW_LABEL[(view ?? 'all') as keyof typeof VIEW_LABEL] ?? 'Hợp đồng'}</h1><p className="text-sm text-slate-500">Quản lý vòng đời hợp đồng: dự thảo, duyệt, ký, hiệu lực, gia hạn và thanh lý.</p></div>
-      <div className="flex gap-2">{data?.can.export && <button onClick={() => download('/api/contracts/export', 'hop-dong.csv').catch(e => setErr(errMsg(e)))} className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm text-slate-700 hover:bg-slate-50"><Download size={15} />Xuất CSV</button>}
+      <div className="flex gap-2">{data?.can.export && <button onClick={() => download('/api/contracts/export', 'hop-dong.csv').then(() => notify.success('Đã tải xuống danh sách hợp đồng (CSV).', 'Xuất tệp thành công')).catch(e => { const m = errMsg(e); setErr(m); notify.error(m, 'Xuất tệp thất bại'); })} className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm text-slate-700 hover:bg-slate-50"><Download size={15} />Xuất CSV</button>}
         {data?.can.create && <Link href="/contracts/new" className="flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white"><Plus size={16} />Tạo hợp đồng</Link>}</div></div>
     {err && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{err}</div>}
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{cards.map(([l, v]) => <div key={l} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="text-xs text-slate-500">{l}</div><b className="text-2xl">{v}</b></div>)}</div>

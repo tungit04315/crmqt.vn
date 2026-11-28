@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -43,7 +44,7 @@ export default function TaskDetailView({ id }: { id: string }) {
         {c.status && <button onClick={() => setModal('status')} className="h-9 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white">Đổi trạng thái</button>}
         {(c.edit || c.reassign) && <button onClick={() => setModal('edit')} className="flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-sm"><Pencil size={14} />Sửa</button>}
         {c.reopen && <button onClick={() => setModal('reopen')} className="flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-sm"><RotateCcw size={14} />Mở lại</button>}
-        {c.restore && <button onClick={() => api(`/api/tasks/${id}/restore`, { method: 'POST' }).then(reload).catch(e => setErr(errMsg(e)))} className="h-9 rounded-lg border border-emerald-300 bg-white px-3 text-sm text-emerald-700">Khôi phục</button>}
+        {c.restore && <button onClick={() => api(`/api/tasks/${id}/restore`, { method: 'POST' }).then(() => { notify.success('Đã khôi phục công việc.'); reload(); }).catch(e => { const m = errMsg(e); setErr(m); notify.error(m, 'Khôi phục thất bại'); })} className="h-9 rounded-lg border border-emerald-300 bg-white px-3 text-sm text-emerald-700">Khôi phục</button>}
         {c.delete && <button onClick={() => setModal('delete')} className="flex h-9 items-center gap-1 rounded-lg border border-red-200 bg-white px-3 text-sm text-red-600"><Trash2 size={14} />Xóa</button>}
       </div></div>
     {err && <Alert>{err}</Alert>}
@@ -68,8 +69,8 @@ export default function TaskDetailView({ id }: { id: string }) {
     </div>
     {modal === 'edit' && <Modal title="Sửa công việc" wide onClose={() => setModal(null)}><TaskForm meta={meta} initial={t} onDone={reload} onClose={() => setModal(null)} /></Modal>}
     {modal === 'status' && <StatusDialog t={t} cfg={cfg} canCancel={c.cancel} onClose={() => setModal(null)} onDone={reload} />}
-    {modal === 'reopen' && <ReasonDialog title="Mở lại công việc" label="Lý do mở lại *" required url={`/api/tasks/${id}/reopen`} action="Mở lại" onClose={() => setModal(null)} onDone={reload} />}
-    {modal === 'delete' && <ReasonDialog title="Xóa công việc" label="Lý do (tùy chọn)" url={`/api/tasks/${id}/delete`} action="Xóa" danger onClose={() => setModal(null)} onDone={() => router.push('/tasks')} />}
+    {modal === 'reopen' && <ReasonDialog title="Mở lại công việc" label="Lý do mở lại *" required url={`/api/tasks/${id}/reopen`} action="Mở lại" done="Đã mở lại công việc." onClose={() => setModal(null)} onDone={reload} />}
+    {modal === 'delete' && <ReasonDialog title="Xóa công việc" label="Lý do (tùy chọn)" url={`/api/tasks/${id}/delete`} action="Xóa" done="Đã xóa công việc." danger onClose={() => setModal(null)} onDone={() => router.push('/tasks')} />}
   </div>);
 }
 
@@ -79,7 +80,7 @@ function WorkCard({ t, canWork, onSaved }: { t: TaskDto; canWork: boolean; onSav
   const done = items.filter(i => i.done).length;
   async function save() {
     setBusy(true); setErr('');
-    try { await api(`/api/tasks/${t.id}/work`, { method: 'POST', json: { version: t.version, progress, delayReason: delay, checklist: items } }); onSaved(); } catch (e) { setErr(errMsg(e)); setBusy(false); }
+    try { await api(`/api/tasks/${t.id}/work`, { method: 'POST', json: { version: t.version, progress, delayReason: delay, checklist: items } }); notify.success('Đã lưu tiến độ và checklist.'); onSaved(); } catch (e) { const m = errMsg(e); setErr(m); notify.error(m, 'Lưu tiến độ thất bại'); setBusy(false); }
   }
   const add = () => { const v = text.trim(); if (!v) return; setItems(l => [...l, { id: Math.random().toString(36).slice(2, 10), text: v, done: false }]); setText(''); };
   return (<Section title={`Tiến độ & checklist${items.length ? ` (${done}/${items.length})` : ''}`}>
@@ -98,9 +99,9 @@ function LinksCard({ t, canLink, canManage, onChanged }: { t: TaskDto; canLink: 
   const [url, setUrl] = useState(''), [title, setTitle] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   async function add(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr('');
-    try { await api(`/api/tasks/${t.id}/links`, { method: 'POST', json: { url, title } }); setUrl(''); setTitle(''); onChanged(); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+    try { await api(`/api/tasks/${t.id}/links`, { method: 'POST', json: { url, title } }); notify.success('Đã thêm liên kết.'); setUrl(''); setTitle(''); onChanged(); } catch (x) { const m = errMsg(x); setErr(m); notify.error(m, 'Thêm liên kết thất bại'); } finally { setBusy(false); }
   }
-  async function remove(linkId: string) { setErr(''); try { await api(`/api/tasks/${t.id}/links/${linkId}`, { method: 'DELETE' }); onChanged(); } catch (x) { setErr(errMsg(x)); } }
+  async function remove(linkId: string) { setErr(''); try { await api(`/api/tasks/${t.id}/links/${linkId}`, { method: 'DELETE' }); notify.success('Đã xóa liên kết.'); onChanged(); } catch (x) { const m = errMsg(x); setErr(m); notify.error(m, 'Xóa liên kết thất bại'); } }
   return (<Section title="Tài liệu đính kèm (liên kết)">
     {err && <Alert>{err}</Alert>}
     <ul className="space-y-2">{t.links.map(l => <li key={l.id} className="flex items-start gap-2 rounded-lg bg-slate-50 p-2 text-sm">
@@ -117,7 +118,7 @@ function CommentsCard({ d, onAdded }: { d: TaskDetail; onAdded: () => void }) {
   const [v, setV] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   async function send(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr('');
-    try { await api(`/api/tasks/${d.task.id}/comments`, { method: 'POST', json: { content: v } }); setV(''); onAdded(); } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+    try { await api(`/api/tasks/${d.task.id}/comments`, { method: 'POST', json: { content: v } }); notify.success('Đã gửi bình luận.'); setV(''); onAdded(); } catch (x) { const m = errMsg(x); setErr(m); notify.error(m, 'Gửi bình luận thất bại'); } finally { setBusy(false); }
   }
   return (<Section title={`Bình luận (${d.comments.length})`}>
     <ul className="space-y-3">{d.comments.map(m => <li key={m.id} className="rounded-xl bg-slate-50 p-3 text-sm"><div className="text-xs text-slate-500"><b className="text-slate-700">{m.authorName}</b> · {fmtDT(m.at)}</div><p className="mt-1 whitespace-pre-wrap">{m.content}</p></li>)}
@@ -133,7 +134,7 @@ function StatusDialog({ t, cfg, canCancel, onClose, onDone }: { t: TaskDto; cfg:
   const group = cfg.statuses.find(s => s.key === to)?.group;
   async function go(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr('');
-    try { await api(`/api/tasks/${t.id}/status`, { method: 'POST', json: { to, result, note, delayReason: t.overdue ? delay : '' } }); onDone(); } catch (x) { setErr(errMsg(x)); setBusy(false); }
+    try { await api(`/api/tasks/${t.id}/status`, { method: 'POST', json: { to, result, note, delayReason: t.overdue ? delay : '' } }); notify.success(`Đã chuyển trạng thái sang “${opts.find(s => s.key === to)?.label ?? to}”.`); onDone(); } catch (x) { const m = errMsg(x); setErr(m); notify.error(m, 'Đổi trạng thái thất bại'); setBusy(false); }
   }
   return (<Modal title="Đổi trạng thái" onClose={onClose}><form onSubmit={go} className="space-y-3">{err && <Alert>{err}</Alert>}
     <L t="Trạng thái mới"><select value={to} onChange={e => setTo(e.target.value)} className={inp}>{opts.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select></L>
@@ -143,9 +144,9 @@ function StatusDialog({ t, cfg, canCancel, onClose, onDone }: { t: TaskDto; cfg:
     <FormFooter busy={busy} label="Cập nhật" onClose={onClose} /></form></Modal>);
 }
 
-function ReasonDialog({ title, label, required, url, action, danger, onClose, onDone }: { title: string; label: string; required?: boolean; url: string; action: string; danger?: boolean; onClose: () => void; onDone: () => void }) {
+function ReasonDialog({ title, label, required, url, action, done, danger, onClose, onDone }: { title: string; label: string; required?: boolean; url: string; action: string; done: string; danger?: boolean; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  async function go(e: React.FormEvent) { e.preventDefault(); setBusy(true); setErr(''); try { await api(url, { method: 'POST', json: { reason } }); onDone(); } catch (x) { setErr(errMsg(x)); setBusy(false); } }
+  async function go(e: React.FormEvent) { e.preventDefault(); setBusy(true); setErr(''); try { await api(url, { method: 'POST', json: { reason } }); notify.success(done); onDone(); } catch (x) { const m = errMsg(x); setErr(m); notify.error(m, `${action} thất bại`); setBusy(false); } }
   return (<Modal title={title} onClose={onClose}><form onSubmit={go} className="space-y-3">{err && <Alert>{err}</Alert>}
     <L t={label}><textarea required={required} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} className={area} /></L>
     <FormFooter busy={busy} label={action} onClose={onClose} danger={danger} /></form></Modal>);

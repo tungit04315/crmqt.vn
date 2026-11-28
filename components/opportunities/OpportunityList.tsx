@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Download, Plus, Search } from 'lucide-react';
@@ -25,7 +26,7 @@ export default function OpportunityList({ view }: { view: View }) {
   const st = computeStats(base);
   const cards: [string, string, string?][] = [['Tổng cơ hội', String(st.total)], ['Đang mở', String(st.open)], ['Giá trị đang mở', compactVnd(st.openValue)], ['Thành công', String(st.won), compactVnd(st.wonValue)], ['Thất bại', String(st.lost)], ['Tỷ lệ thắng', `${st.winRate}%`]];
   const sc = 'h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs';
-  async function exportCsv() { setExporting(true); try { await download('/api/opportunities/export', `co-hoi-${today()}.csv`); } catch (e) { alert(e instanceof ApiError ? e.message : 'Không xuất được dữ liệu.'); } finally { setExporting(false); } }
+  async function exportCsv() { setExporting(true); try { await download('/api/opportunities/export', `co-hoi-${today()}.csv`); notify.success('Đã tải xuống danh sách cơ hội (CSV).', 'Xuất tệp thành công'); } catch (e) { notify.error(e instanceof ApiError ? e.message : 'Không xuất được dữ liệu.', 'Xuất dữ liệu thất bại'); } finally { setExporting(false); } }
 
   return (<div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold text-slate-900">{TITLE[view][0]}</h1><p className="text-sm text-slate-500">{TITLE[view][1]}</p></div>
