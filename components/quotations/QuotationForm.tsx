@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Loader2, Plus, Trash2 } from 'lucide-react';
@@ -54,9 +55,9 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
     setBusy(true); setErr(null);
     const data = { customerId, opportunityId: opportunityId || null, contactId: contactId || null, title, issueDate, validUntil, paymentTerms, notes, items: rows.filter(r => r.name.trim() || r.unitPrice).map(toItem) };
     try {
-      if (initial) { await api(`/api/quotations/${q!.id}`, { method: 'PATCH', json: { ...data, version: q!.version } }); router.replace(`/quotations/${q!.id}`); }
-      else { const r = await api<{ id: string }>('/api/quotations', { method: 'POST', json: { ...data, requestId: requestId.current } }); router.replace(`/quotations/${r.id}`); }
-    } catch (x) { setErr(x instanceof ApiError ? x.message : 'Không lưu được báo giá.'); setBusy(false); }
+      if (initial) { await api(`/api/quotations/${q!.id}`, { method: 'PATCH', json: { ...data, version: q!.version } }); notify.success(`Đã cập nhật báo giá “${title.trim()}”.`); router.replace(`/quotations/${q!.id}`); }
+      else { const r = await api<{ id: string }>('/api/quotations', { method: 'POST', json: { ...data, requestId: requestId.current } }); notify.success(`Đã tạo báo giá “${title.trim()}”.`); router.replace(`/quotations/${r.id}`); }
+    } catch (x) { const m = x instanceof ApiError ? x.message : 'Không lưu được báo giá.'; setErr(m); notify.error(m, 'Lưu báo giá thất bại'); setBusy(false); }
   }
   const t = calc.totals;
   return (<form onSubmit={submit} noValidate className="space-y-4">

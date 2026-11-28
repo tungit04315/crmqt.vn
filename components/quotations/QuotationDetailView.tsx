@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog, confirmDelete, notify } from '@/components/ui/notify';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -25,15 +26,18 @@ export default function QuotationDetailView() {
   const q = d.quotation, can = d.can, t = q.totals;
 
   async function act(action: Action, ask?: string, why?: string) {
-    if (ask && !confirm(ask)) return; setBusy(true); setErr(null);
-    try { await api(`/api/quotations/${id}/status`, { method: 'POST', json: { action, note: why, version: q.version } }); setReopen(false); setNote(''); await load(); }
-    catch (e) { setErr(e instanceof ApiError ? e.message : 'Thao tác không thành công.'); if (e instanceof ApiError && e.code === 'conflict') load(); } finally { setBusy(false); }
+    if (ask && !(await confirmDialog(ask))) return; setBusy(true); setErr(null);
+    try { await api(`/api/quotations/${id}/status`, { method: 'POST', json: { action, note: why, version: q.version } }); setReopen(false); setNote('');
+      const ok: Record<Action, string> = { send: 'Đã gửi báo giá cho khách hàng.', accept: 'Đã ghi nhận khách hàng chấp nhận báo giá.', reject: 'Đã ghi nhận khách hàng từ chối báo giá.', cancel: 'Đã hủy báo giá.', reopen: 'Đã mở lại báo giá.' };
+      notify.success(ok[action]); await load();
+    }
+    catch (e) { const m = e instanceof ApiError ? e.message : 'Thao tác không thành công.'; setErr(m); if (e instanceof ApiError && e.code === 'conflict') { notify.warning(m, 'Dữ liệu đã thay đổi'); load(); } else notify.error(m, 'Thao tác thất bại'); } finally { setBusy(false); }
   }
-  async function remove() { if (!confirm(`Xóa báo giá ${q.code}?`)) return; try { await api(`/api/quotations/${id}`, { method: 'DELETE' }); router.replace('/quotations'); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Không xóa được báo giá.'); } }
+  async function remove() { if (!(await confirmDelete(`báo giá ${q.code}`))) return; try { await api(`/api/quotations/${id}`, { method: 'DELETE' }); notify.success(`Đã xóa báo giá ${q.code}.`); router.replace('/quotations'); } catch (e) { const m = e instanceof ApiError ? e.message : 'Không xóa được báo giá.'; setErr(m); notify.error(m, 'Xóa thất bại'); } }
   async function pdf() {
     if (!d) return; setPdfBusy(true); setErr(null);
-    try { const { exportQuotationPdf } = await import('@/lib/quotation-pdf-client'); await exportQuotationPdf(d); }
-    catch { setErr('Không tạo được file PDF. Vui lòng thử lại.'); } finally { setPdfBusy(false); }
+    try { const { exportQuotationPdf } = await import('@/lib/quotation-pdf-client'); await exportQuotationPdf(d); notify.success('Đã tạo file PDF báo giá.', 'Xuất PDF thành công'); }
+    catch { const m = 'Không tạo được file PDF. Vui lòng thử lại.'; setErr(m); notify.error(m, 'Xuất PDF thất bại'); } finally { setPdfBusy(false); }
   }
   const btn = 'flex h-10 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition disabled:opacity-60';
   return (<div className="space-y-4">

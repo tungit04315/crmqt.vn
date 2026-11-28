@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -44,9 +45,9 @@ export default function ContractForm({ mode, quotationId }: { mode: 'create' | '
     setBusy(true);
     const payload = { customerId: s.customerId, contactId: s.contactId || null, representative: s.representative, title: s.title, type: s.type, value: s.value ? Number(s.value) : 0, startDate: s.startDate || null, endDate: s.endDate || null, paymentTerms: s.paymentTerms, content: s.content };
     try {
-      if (mode === 'edit') { await api(`/api/contracts/${id}`, { method: 'PATCH', json: { ...payload, version } }); router.push(`/contracts/${id}`); }
-      else { const r = await api<{ id: string }>('/api/contracts', { method: 'POST', json: { ...payload, requestId: requestId.current, quotationId: quotationId || undefined } }); router.push(`/contracts/${r.id}`); }
-    } catch (x) { setErr(errMsg(x)); setBusy(false); }
+      if (mode === 'edit') { await api(`/api/contracts/${id}`, { method: 'PATCH', json: { ...payload, version } }); notify.success(`Đã cập nhật hợp đồng “${s.title.trim()}”.`); router.push(`/contracts/${id}`); }
+      else { const r = await api<{ id: string }>('/api/contracts', { method: 'POST', json: { ...payload, requestId: requestId.current, quotationId: quotationId || undefined } }); notify.success(`Đã tạo hợp đồng “${s.title.trim()}”.`); router.push(`/contracts/${r.id}`); }
+    } catch (x) { const m = errMsg(x); setErr(m); notify.error(m, 'Lưu hợp đồng thất bại'); setBusy(false); }
   }
   if (fatal) return <div className="space-y-2"><p className="text-sm text-red-500">{fatal}</p><Link href={mode === 'edit' ? `/contracts/${id}` : '/contracts'} className="text-sm text-blue-600 underline">Quay lại</Link></div>;
   if (!ready) return <p className="text-sm text-slate-500">Đang tải…</p>;

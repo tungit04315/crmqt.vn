@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { notify } from '@/components/ui/notify';
+import { useState } from 'react';
 import { api } from '@/lib/api';
 import { Alert, inp } from '@/components/ui/form';
 import { COLORS, GROUPS, GROUP_LABEL, type StatusDef, type TaskConfig } from '@/types/task';
@@ -17,23 +18,22 @@ export default function TaskConfigEditor() {
 function Editor({ initial }: { initial: TaskConfig }) {
   const [cfg, setCfg] = useState<TaskConfig>(initial);
   const [types, setTypes] = useState(initial.types.join('\n')); const [mins, setMins] = useState(initial.reminderMinutes.join(', '));
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const known = new Set(initial.statuses.map(s => s.key));
-  useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 3000); return () => clearTimeout(t); }, [ok]);
   const upd = (i: number, p: Partial<StatusDef>) => setCfg(c => ({ ...c, statuses: c.statuses.map((s, j) => (j === i ? { ...s, ...p } : s)) }));
   const add = () => setCfg(c => ({ ...c, statuses: [...c.statuses, { key: '', label: '', group: 'waiting', color: 'slate', order: c.statuses.length + 1, active: true }] }));
 
   async function save() {
-    setBusy(true); setErr(''); setOk(false);
+    setBusy(true); setErr('');
     try {
       const body = { ...cfg, types: types.split('\n').map(x => x.trim()).filter(Boolean), reminderMinutes: mins.split(',').map(x => x.trim()).filter(Boolean).map(Number) };
       const r = await api<TaskConfig>('/api/tasks/config', { method: 'PUT', json: body });
-      setCfg(r); setTypes(r.types.join('\n')); setMins(r.reminderMinutes.join(', ')); setOk(true);
-    } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
+      setCfg(r); setTypes(r.types.join('\n')); setMins(r.reminderMinutes.join(', ')); notify.success('Đã lưu cấu hình công việc.');
+    } catch (e) { const m = errMsg(e); setErr(m); notify.error(m, 'Lưu cấu hình thất bại'); } finally { setBusy(false); }
   }
   return (<div className="space-y-4">
     <div><h1 className="text-xl font-bold">Cấu hình công việc</h1><p className="text-sm text-slate-500">Mọi phép tính (quá hạn, tiến độ, báo cáo) dựa vào <b>nhóm</b> của trạng thái, không dựa vào tên.</p></div>
-    {err && <Alert>{err}</Alert>}{ok && <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">Đã lưu cấu hình.</div>}
+    {err && <Alert>{err}</Alert>}
     <section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="mb-3 text-sm font-semibold">Trạng thái</h2>
       <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead className="text-left text-xs text-slate-500"><tr>{['Thứ tự', 'Mã', 'Tên hiển thị', 'Nhóm', 'Màu', 'Đang dùng', 'Xem trước'].map(h => <th key={h} className="p-2 font-medium">{h}</th>)}</tr></thead>
         <tbody>{cfg.statuses.map((s, i) => { const old = known.has(s.key); return (<tr key={i} className="border-t border-slate-100">

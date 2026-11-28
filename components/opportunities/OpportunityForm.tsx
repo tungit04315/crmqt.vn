@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
@@ -32,9 +33,9 @@ export default function OpportunityForm({ initial, defaultCustomerId }: { initia
     setBusy(true); setErr(null);
     const data = { title, customerId, description, value: Number(value || 0), probability, expectedCloseDate: date || null, source };
     try {
-      if (initial) { await api(`/api/opportunities/${initial.id}`, { method: 'PATCH', json: { ...data, version: initial.version } }); router.replace(`/opportunities/${initial.id}`); }
-      else { const r = await api<{ id: string }>('/api/opportunities', { method: 'POST', json: { ...data, requestId: requestId.current, ownerUid: ownerUid || undefined } }); router.replace(`/opportunities/${r.id}`); }
-    } catch (x) { setErr(x instanceof ApiError ? x.message : 'Không lưu được cơ hội.'); setBusy(false); }
+      if (initial) { await api(`/api/opportunities/${initial.id}`, { method: 'PATCH', json: { ...data, version: initial.version } }); notify.success(`Đã cập nhật cơ hội “${title.trim()}”.`); router.replace(`/opportunities/${initial.id}`); }
+      else { const r = await api<{ id: string }>('/api/opportunities', { method: 'POST', json: { ...data, requestId: requestId.current, ownerUid: ownerUid || undefined } }); notify.success(`Đã tạo cơ hội “${title.trim()}”.`); router.replace(`/opportunities/${r.id}`); }
+    } catch (x) { const m = x instanceof ApiError ? x.message : 'Không lưu được cơ hội.'; setErr(m); notify.error(m, 'Lưu cơ hội thất bại'); setBusy(false); }
   }
   return (<form onSubmit={submit} noValidate className="space-y-4">
     {err && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{err}</div>}

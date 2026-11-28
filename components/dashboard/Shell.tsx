@@ -1,10 +1,13 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import * as Icons from 'lucide-react';
 import { menu } from '@/lib/dashboard-data';
 import { useAuth } from '@/contexts/AuthContext';
+import { Modal } from '@/components/ui/Modal';
+import { Alert, FormFooter } from '@/components/ui/form';
+import type { Role } from '@/types/user';
 import { CARE_ROLES } from '@/lib/care-core';
 import { TASK_MANAGER_ROLES } from '@/lib/task-core';
 import { WRITE_ROLES } from '@/lib/opportunity-core';
@@ -152,10 +155,31 @@ export function Sidebar({ collapsed, open, onClose }: { collapsed: boolean; open
     </>);
 }
 
+const ROLE_LABEL: Record<Role, string> = { super_admin: 'Quản trị viên', director: 'Giám đốc', manager: 'Quản lý', sales: 'Kinh doanh', operations: 'Vận hành', accountant: 'Kế toán', customer_service: 'Chăm sóc khách hàng' };
+
 export function Header({ onToggle }: { onToggle: () => void }) {
+  const { profile, logout } = useAuth(), router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [noti, setNoti] = useState(false);
-  return (
+  const [askLogout, setAskLogout] = useState(false), [loggingOut, setLoggingOut] = useState(false), [logoutErr, setLogoutErr] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const name = profile?.displayName || profile?.email || 'Tài khoản';
+  const parts = name.trim().split(/\s+/), initials = (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase();
+  useEffect(() => { // menu người dùng: bấm ra ngoài hoặc nhấn Esc để đóng
+    if (!menuOpen) return;
+    const down = (e: MouseEvent) => { const box = menuRef.current; if (box && !box.contains(e.target as Node)) setMenuOpen(false); }; // chưa gắn ref thì không tự đóng menu
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('mousedown', down); document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
+  }, [menuOpen]);
+  const closeLogout = () => { if (!loggingOut) setAskLogout(false); };
+  async function doLogout(e: FormEvent) {
+    e.preventDefault(); if (loggingOut) return;
+    setLoggingOut(true); setLogoutErr(null);
+    try { await logout(); router.replace('/login'); } // AuthGuard cũng tự chuyển về /login khi phiên kết thúc
+    catch { setLogoutErr('Không đăng xuất được. Vui lòng kiểm tra kết nối và thử lại.'); setLoggingOut(false); }
+  }
+  return (<>
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4">
       <button onClick={onToggle} aria-label="Toggle sidebar"><Icons.Menu size={20} /></button>
       <div className="relative max-w-xl flex-1">
@@ -171,15 +195,26 @@ export function Header({ onToggle }: { onToggle: () => void }) {
             <b>Thông báo</b><p className="mt-2 text-slate-500">Hợp đồng ABC sắp hết hạn (15/05)</p></div>}
         </div>
         <Icons.Calendar size={20} /><Icons.MessageSquare size={20} />
-        <div className="relative">
-          <button onClick={() => setMenuOpen(!menuOpen)} className="flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">NN</span>
-            <span className="hidden text-left leading-tight md:block"><span className="block text-[13px] font-semibold text-slate-900">Nguyễn Văn Nam</span>
-              <span className="text-[11px] text-slate-500">Giám đốc kinh doanh</span></span>
+        <div className="relative" ref={menuRef}>
+          <button onClick={() => setMenuOpen(!menuOpen)} aria-haspopup="menu" aria-expanded={menuOpen} className="flex items-center gap-2">
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">{initials}</span>
+            <span className="hidden text-left leading-tight md:block"><span className="block max-w-[180px] truncate text-[13px] font-semibold text-slate-900">{name}</span>
+              <span className="text-[11px] text-slate-500">{profile ? ROLE_LABEL[profile.role] : ''}</span></span>
             <Icons.ChevronDown size={16} /></button>
-          {menuOpen && <div className="absolute right-0 top-11 w-44 rounded-lg border bg-white py-1 text-sm shadow-lg">
-            {['Hồ sơ cá nhân', 'Cài đặt', 'Đăng xuất'].map(t => <div key={t} className="cursor-pointer px-3 py-2 hover:bg-slate-50">{t}</div>)}</div>}
+          {menuOpen && <div role="menu" className="absolute right-0 top-11 w-56 rounded-lg border bg-white py-1 text-sm shadow-lg">
+            <div className="border-b px-3 py-2"><div className="truncate text-xs font-medium text-slate-700">{name}</div>
+              {profile?.email && <div className="truncate text-xs text-slate-500">{profile.email}</div>}
+              {profile && <div className="truncate text-xs text-slate-500">{ROLE_LABEL[profile.role]}{profile.position ? ` · ${profile.position}` : ''}</div>}</div>
+            {['Hồ sơ cá nhân', 'Cài đặt'].map(t => <div key={t} className="cursor-pointer px-3 py-2 hover:bg-slate-50">{t}</div>)}
+            <button role="menuitem" onClick={() => { setMenuOpen(false); setLogoutErr(null); setAskLogout(true); }} className="flex w-full items-center gap-2 border-t px-3 py-2 text-left text-red-600 hover:bg-red-50"><Icons.LogOut size={15} />Đăng xuất</button></div>}
         </div>
       </div>
-    </header>);
+    </header>
+    {askLogout && <Modal title="Đăng xuất" onClose={closeLogout}>
+      <form onSubmit={doLogout} className="space-y-3">
+        <p className="text-sm text-slate-600">Bạn sắp đăng xuất khỏi tài khoản <b>{name}</b>. Bạn sẽ cần đăng nhập lại để tiếp tục sử dụng hệ thống.</p>
+        {logoutErr && <Alert>{logoutErr}</Alert>}
+        <FormFooter busy={loggingOut} label="Đăng xuất" onClose={closeLogout} danger />
+      </form></Modal>}
+  </>);
 }

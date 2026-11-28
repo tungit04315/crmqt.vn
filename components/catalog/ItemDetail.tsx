@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog } from '@/components/ui/notify';
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Boxes, FileText, Layers, Percent, Ruler, Wallet } from 'lucide-react';
@@ -37,7 +38,7 @@ export default function ItemDetail({ id }: { id: string }) {
   const i = d.item, pr: PriceRequestDto | null = d.pendingRequest, actor = profile ? { uid: profile.uid, role: profile.role } : null;
   const canApprove = !!(pr && actor && perm.approvePrice(actor, pr)), mine = !!(pr && actor && pr.requestedBy === actor.uid);
   async function cancel() {
-    if (!pr || !confirm('Hủy yêu cầu đổi giá này?')) return; setMsg(null);
+    if (!pr || !(await confirmDialog({ title: 'Hủy yêu cầu đổi giá?', message: 'Yêu cầu đổi giá này sẽ bị hủy.', confirmText: 'Hủy yêu cầu', cancelText: 'Giữ lại', danger: true }))) return; setMsg(null);
     try { await api(`/api/catalog/price-requests/${pr.id}`, { method: 'POST', json: { decision: 'cancel' } }); reload(); } catch (e) { setMsg(errMsg(e, 'Không hủy được yêu cầu.')); }
   }
   const done = () => { setDlg(null); reload(); };

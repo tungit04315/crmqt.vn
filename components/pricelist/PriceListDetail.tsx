@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog, confirmDelete } from '@/components/ui/notify';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -43,8 +44,8 @@ export default function PriceListDetail({ id }: { id: string }) {
   const { list: l, can } = d, loading = !rows || rows.key !== rev;
   async function act(fn: () => Promise<unknown>, fallback: string) { if (busy) return; setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg(errMsg(e, fallback)); reload(); } finally { setBusy(false); } }
   const toggle = () => act(async () => { await api(`/api/catalog/price-lists/${id}/status`, { method: 'POST', json: { status: l.status === 'active' ? 'inactive' : 'active', version: l.version } }); reload(); }, 'Không đổi được trạng thái.');
-  const dup = () => confirm(`Nhân bản “${l.name}” kèm ${l.itemCount} mặt hàng?`) && act(async () => { const r = await api<{ id: string }>(`/api/catalog/price-lists/${id}/duplicate`, { method: 'POST', json: { requestId: newRequestId() } }); router.push(`/products/price-lists/${r.id}`); }, 'Không nhân bản được.');
-  const del = () => confirm(`Xóa bảng giá “${l.name}”?`) && act(async () => { await api(`/api/catalog/price-lists/${id}`, { method: 'DELETE', json: { version: l.version } }); router.push('/products/price-lists'); }, 'Không xóa được bảng giá.');
+  const dup = async () => (await confirmDialog({ title: 'Nhân bản bảng giá?', message: `Nhân bản “${l.name}” kèm ${l.itemCount} mặt hàng?`, confirmText: 'Nhân bản' })) && act(async () => { const r = await api<{ id: string }>(`/api/catalog/price-lists/${id}/duplicate`, { method: 'POST', json: { requestId: newRequestId() } }); router.push(`/products/price-lists/${r.id}`); }, 'Không nhân bản được.');
+  const del = async () => (await confirmDelete(`bảng giá “${l.name}”`)) && act(async () => { await api(`/api/catalog/price-lists/${id}`, { method: 'DELETE', json: { version: l.version } }); router.push('/products/price-lists'); }, 'Không xóa được bảng giá.');
   const exp = (fmt: 'xlsx' | 'csv') => act(async () => {
     const r = await api<{ rows: PriceListRowDto[]; truncated: boolean }>(`/api/catalog/price-lists/${id}/export`), m = exportPriceListMatrix(r.rows), name = `${l.code}-${stamp()}.${fmt}`;
     if (fmt === 'xlsx') await downloadXlsx(m, name); else downloadCsv(m, name); if (r.truncated) setMsg('Chỉ xuất được 5.000 dòng đầu.');
@@ -55,7 +56,7 @@ export default function PriceListDetail({ id }: { id: string }) {
     await act(async () => { const [x] = await sendPrices(id, [{ itemId: r.itemId, price, expectedPrice: r.price }], {}); if (x.result === 'error') throw new Error(x.error); changed(); }, 'Không lưu được giá.');
   }
   async function removeSel() {
-    if (!sel.length || !confirm(`Xóa ${sel.length} mặt hàng khỏi bảng giá?`)) return;
+    if (!sel.length || !(await confirmDelete(`${sel.length} mặt hàng khỏi bảng giá`))) return;
     await act(async () => { for (let i = 0; i < sel.length; i += 100) await api(`/api/catalog/price-lists/${id}/items`, { method: 'DELETE', json: { itemIds: sel.slice(i, i + 100) } }); changed(); }, 'Không xóa được mặt hàng.');
   }
   const picked = (rows?.items ?? []).filter(r => sel.includes(r.itemId)), allOn = shown.length > 0 && shown.every(r => sel.includes(r.itemId));

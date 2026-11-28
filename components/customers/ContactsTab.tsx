@@ -1,4 +1,5 @@
 'use client';
+import { confirmDelete, notify } from '@/components/ui/notify';
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Star, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,8 +24,8 @@ export default function ContactsTab({ customerId, org }: { customerId: string; o
     if (rows.some(c => c.name.toLowerCase() === x.name.toLowerCase() && ((x.phone && c.phone === x.phone) || (x.email && c.email === x.email))))
       return setErr('Người liên hệ này đã tồn tại trong khách hàng.');
     setBusy(true); setErr(null);
-    try { await addContact(profile, customerId, x, rows.length === 0); setV(empty); setOpen(false); await load(); }
-    catch { setErr('Không lưu được người liên hệ.'); } finally { setBusy(false); }
+    try { await addContact(profile, customerId, x, rows.length === 0); notify.success(`Đã thêm người liên hệ “${x.name}”.`); setV(empty); setOpen(false); await load(); }
+    catch { setErr('Không lưu được người liên hệ.'); notify.error('Không lưu được người liên hệ.', 'Lưu liên hệ thất bại'); } finally { setBusy(false); }
   }
   return (<div className="space-y-3">
     <div className="flex justify-between"><b className="text-sm">Danh sách người liên hệ</b>
@@ -43,8 +44,8 @@ export default function ContactsTab({ customerId, org }: { customerId: string; o
       <tbody>{rows?.map(c => (<tr key={c.id} className="border-b last:border-0"><td className="p-2 font-semibold">{c.name}{c.isPrimary && <span className="ml-1 rounded bg-blue-50 px-1 text-[10px] text-blue-600">Chính</span>}</td>
         <td className="p-2">{c.position || '—'}</td><td className="p-2">{c.role}</td><td className="p-2">{c.phone || '—'}</td><td className="p-2">{c.email || '—'}</td>
         <td className="p-2"><span className="flex gap-2 text-slate-500">
-          {!c.isPrimary && <button title="Đặt làm liên hệ chính" onClick={async () => { await setPrimary(rows, c.id); load(); }}><Star size={15} /></button>}
-          <button title="Xóa" onClick={async () => { if (confirm(`Xóa ${c.name}?`)) { await removeContact(c.id); load(); } }}><Trash2 size={15} /></button></span></td></tr>))}</tbody></table>
+          {!c.isPrimary && <button title="Đặt làm liên hệ chính" onClick={async () => { try { await setPrimary(rows, c.id); notify.success(`Đã đặt ${c.name} làm liên hệ chính.`); load(); } catch { notify.error('Không đặt được liên hệ chính.', 'Thao tác thất bại'); } }}><Star size={15} /></button>}
+          <button title="Xóa" onClick={async () => { if (await confirmDelete(`liên hệ ${c.name}`)) { try { await removeContact(c.id); notify.success(`Đã xóa liên hệ ${c.name}.`); load(); } catch { notify.error('Không xóa được liên hệ.', 'Xóa thất bại'); } } }}><Trash2 size={15} /></button></span></td></tr>))}</tbody></table>
       {rows === null && <p className="p-4 text-center text-sm text-slate-500">Đang tải…</p>}
       {rows?.length === 0 && <p className="p-4 text-center text-sm text-slate-500">Chưa có người liên hệ.</p>}</div></div>);
 }

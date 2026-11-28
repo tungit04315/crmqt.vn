@@ -64,3 +64,21 @@ body {
 @layer base {
   *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-slate-200, #e2e8f0); }
 }
+
+/* ===== Spatial glass (VisionOS): popup thông báo/xác nhận (components/ui/notify.tsx) và Modal ===== */
+.spatial-glass {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: linear-gradient(135deg, rgb(255 255 255 / .16), rgb(255 255 255 / .03)), rgb(15 23 42 / .68);
+  box-shadow: 0 28px 70px -14px rgb(2 6 23 / .6), inset 0 1px 0 rgb(255 255 255 / .3);
+}
+.spatial-glass::before { /* vệt sáng đi theo con trỏ (biến --mx/--my do useTilt cập nhật) */
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(420px circle at var(--mx, 30%) var(--my, 0%), rgb(255 255 255 / .2), transparent 60%);
+}
+.spatial-tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .2s ease-out; will-change: transform; }
+.spatial-in { animation: spatial-in .3s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes spatial-in { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .spatial-in { animation: none; }
+  .spatial-tilt { transform: none !important; transition: none; }
+}

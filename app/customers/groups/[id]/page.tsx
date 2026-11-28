@@ -1,4 +1,5 @@
 'use client';
+import { notify } from '@/components/ui/notify';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -27,7 +28,7 @@ export default function GroupDetail() {
   if (!g || !profile) return <p className="text-sm text-slate-500">Không tìm thấy nhóm hoặc bạn không có quyền xem.</p>;
   async function add() {
     if (!pick.length || busy || !profile) return; setBusy(true); setErr(null);
-    try { await addMembers(profile, id, pick); setPick([]); await load(); } catch { setErr('Không thêm được khách hàng vào nhóm.'); } finally { setBusy(false); }
+    try { await addMembers(profile, id, pick); notify.success(`Đã thêm ${pick.length} khách hàng vào nhóm.`); setPick([]); await load(); } catch { setErr('Không thêm được khách hàng vào nhóm.'); notify.error('Không thêm được khách hàng vào nhóm.', 'Thao tác thất bại'); } finally { setBusy(false); }
   }
   return (<div className="space-y-4">
     <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><i className="h-4 w-4 rounded-full" style={{ background: g.color }} />
@@ -38,7 +39,7 @@ export default function GroupDetail() {
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><b className="text-sm">Khách hàng trong nhóm</b>
         <table className="mt-3 w-full text-xs"><tbody>{inGroup.map(c => (<tr key={c.id} className="border-b last:border-0"><td className="p-2 font-medium">{c.code}</td>
           <td className="p-2"><Link href={`/customers/${c.id}`} className="text-blue-700 hover:underline">{c.name}</Link></td><td className="p-2">{c.phone || '—'}</td>
-          <td className="p-2">{admin && <button title="Gỡ khỏi nhóm" onClick={async () => { await removeMember(id, c.id); load(); }} className="text-slate-500"><X size={15} /></button>}</td></tr>))}</tbody></table>
+          <td className="p-2">{admin && <button title="Gỡ khỏi nhóm" onClick={async () => { try { await removeMember(id, c.id); notify.success(`Đã gỡ ${c.name} khỏi nhóm.`); load(); } catch { notify.error('Không gỡ được khách hàng khỏi nhóm.', 'Thao tác thất bại'); } }} className="text-slate-500"><X size={15} /></button>}</td></tr>))}</tbody></table>
         {inGroup.length === 0 && <p className="p-4 text-center text-sm text-slate-500">Nhóm chưa có khách hàng.</p>}</div>
       {!admin && <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 shadow-sm">Chỉ Quản trị viên được thêm hoặc gỡ khách hàng khỏi nhóm.</p>}
       {admin && <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><b className="text-sm">Thêm khách hàng vào nhóm</b>

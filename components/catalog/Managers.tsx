@@ -1,4 +1,5 @@
 'use client';
+import { confirmDelete } from '@/components/ui/notify';
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
@@ -33,7 +34,7 @@ export function CategoryManager({ type }: { type: CatalogType }) {
   const label = type === 'product' ? 'sản phẩm' : 'dịch vụ';
   const rows = useMemo(() => (data?.items ?? []).filter(c => !q || `${c.code} ${c.name} ${c.description}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
   if (denied) return <Denied />;
-  const del = (c: CategoryDto) => { if (confirm(`Xóa nhóm “${c.name}”?`)) run(() => api(`/api/catalog/categories/${c.id}`, { method: 'DELETE' }), 'Không xóa được nhóm.'); };
+  const del = async (c: CategoryDto) => { if (await confirmDelete(`nhóm “${c.name}”`)) run(() => api(`/api/catalog/categories/${c.id}`, { method: 'DELETE' }), 'Không xóa được nhóm.'); };
   return (<Shell title={`Nhóm ${label}`} sub={`Phân loại ${label} để quản lý danh mục và bảng giá.`} canEdit={!!data?.can.edit} addLabel="Thêm nhóm" onAdd={() => { setErr(null); setForm({}); }} search={q} setSearch={setQ}>
     {(err || loadErr) && <div className="mb-3"><Alert>{err ?? loadErr}</Alert></div>}
     <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-xs"><thead className="bg-slate-50 text-left text-slate-500"><tr>{['Mã', 'Tên nhóm', 'Mô tả', `Số ${label}`, 'Trạng thái', 'Thao tác'].map(h => <th key={h} className="p-2 font-medium">{h}</th>)}</tr></thead>
@@ -64,7 +65,7 @@ export function UnitManager() {
   const { err, setErr, run } = useMutate(reload); const [q, setQ] = useState(''); const [form, setForm] = useState<{ edit?: UnitDto } | null>(null);
   const rows = useMemo(() => (data?.items ?? []).filter(u => !q || `${u.code} ${u.name} ${u.symbol}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
   if (denied) return <Denied />;
-  const del = (u: UnitDto) => { if (confirm(`Xóa đơn vị “${u.name}”?`)) run(() => api(`/api/catalog/units/${u.id}`, { method: 'DELETE' }), 'Không xóa được đơn vị.'); };
+  const del = async (u: UnitDto) => { if (await confirmDelete(`đơn vị “${u.name}”`)) run(() => api(`/api/catalog/units/${u.id}`, { method: 'DELETE' }), 'Không xóa được đơn vị.'); };
   return (<Shell title="Đơn vị tính" sub="Danh sách đơn vị dùng chung cho sản phẩm, dịch vụ, báo giá và đơn hàng." canEdit={!!data?.can.edit} addLabel="Thêm đơn vị" onAdd={() => { setErr(null); setForm({}); }} search={q} setSearch={setQ}>
     {(err || loadErr) && <div className="mb-3"><Alert>{err ?? loadErr}</Alert></div>}
     <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-xs"><thead className="bg-slate-50 text-left text-slate-500"><tr>{['Mã', 'Tên đơn vị', 'Ký hiệu', 'Mô tả', 'Đang dùng', 'Trạng thái', 'Thao tác'].map(h => <th key={h} className="p-2 font-medium">{h}</th>)}</tr></thead>
