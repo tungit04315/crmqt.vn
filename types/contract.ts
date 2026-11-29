@@ -8,6 +8,7 @@ export interface ContractListDto {
   id: string; code: string; title: string; type: ContractType; status: CStatus; effectiveStatus: CEffective; customerId: string; customerCode: string; customerName: string;
   quotationId: string | null; quotationCode: string; value: number; startDate: string | null; endDate: string | null; signedDate: string | null; daysLeft: number | null;
   ownerUid: string; ownerName: string; departmentId: string | null; createdAt: string; updatedAt: string; version: number;
+  /** Loại tạo theo mẫu Web/SEO/Tích xanh (null với hợp đồng nhập tay) — dùng cho báo cáo */ docKind?: ContractKind | null;
 }
 export interface ContractDto extends ContractListDto {
   contactId: string | null; representative: string; paymentTerms: string; content: string; opportunityId: string | null; endReason: string; liquidationDate: string | null;

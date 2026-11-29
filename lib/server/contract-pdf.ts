@@ -68,3 +68,6 @@ export async function stampFontOpts(): Promise<{ fontBytes?: Uint8Array; fontkit
     const fk = await import('@pdf-lib/fontkit'); return { fontBytes: new Uint8Array(Buffer.from(raw, 'base64')), fontkit: (fk as { default?: unknown }).default ?? fk };
   } catch { return {}; }
 }
+
+/** Dựng PDF từ một định nghĩa pdfmake bất kỳ (dùng chung bộ font đã đăng ký) — dùng cho xuất báo cáo. */
+export async function renderPdfDefinition(def: unknown): Promise<Uint8Array> { return new Uint8Array(await (await getPrinter()).createPdf(def).getBuffer()); }

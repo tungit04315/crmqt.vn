@@ -57,6 +57,11 @@ describe('tạo công việc', () => {
     const id = await mk(dir, 'empB', { customerId: 'c1' });
     assert.deepEqual([doc(id).departmentId, doc(id).customerName, doc(id).customerCode], ['dB', 'Công ty A', 'KH001']);
   });
+  it('danh sách lọc theo khách hàng', async () => {
+    const a = await mk(dir, 'empB', { customerId: 'c1' }); await mk(dir, 'empB', {});
+    const r = await T.listTasks(dir, new URLSearchParams({ view: 'all', customerId: 'c1', limit: '20' }));
+    assert.deepEqual(r.items.map(x => x.id), [a]);
+  });
   it('giao theo nhóm: trưởng nhóm được giao cho thành viên nhóm ngoài phòng; trưởng nhóm thấy việc của nhóm', async () => {
     fake.data.set('teams/t1', { organizationId: 'org1', status: 'active', name: 'Nhóm Dự án', leaderUid: 'mgrA', memberUids: ['empA', 'empB'], departmentId: 'dA' });
     const id = await mk(mgrA, 'empB', { teamId: 't1', collaboratorUids: ['empA'] });

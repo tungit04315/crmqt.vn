@@ -65,7 +65,7 @@ const listDto = (id: string, d: CDoc, cm: Map<string, { code: string; name: stri
   id, code: d.code, title: d.title, type: d.type, status: d.status, effectiveStatus: effectiveStatus(d.status, d.endDate, today), customerId: d.customerId,
   customerCode: cm.get(d.customerId)?.code ?? d.customerCode ?? '', customerName: cm.get(d.customerId)?.name ?? d.customerName ?? '', quotationId: d.quotationId, quotationCode: d.quotationCode ?? '',
   value: d.value, startDate: d.startDate, endDate: d.endDate, signedDate: d.signedDate ?? null, daysLeft: daysLeft(d.status, d.endDate, today), ownerUid: d.ownerUid, ownerName: d.ownerName,
-  departmentId: d.departmentId, createdAt: iso(d.createdAt) ?? '', updatedAt: iso(d.updatedAt) ?? '', version: d.version,
+  departmentId: d.departmentId, createdAt: iso(d.createdAt) ?? '', updatedAt: iso(d.updatedAt) ?? '', version: d.version, docKind: d.docKind ?? null,
 });
 const fullDto = (id: string, d: CDoc, cm: Map<string, { code: string; name: string }>, today: string): ContractDto => ({
   ...listDto(id, d, cm, today), contactId: d.contactId, representative: d.representative, paymentTerms: d.paymentTerms, content: d.content, opportunityId: d.opportunityId,

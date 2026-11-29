@@ -113,6 +113,10 @@ service cloud.firestore {
     match /contractSignatures/{id} { allow read, write: if false; match /{sub=**} { allow read, write: if false; } }
     match /contractFiles/{id} { allow read, write: if false; match /{sub=**} { allow read, write: if false; } }
     match /contractEvents/{id} { allow read, write: if false; match /{sub=**} { allow read, write: if false; } }
+    match /receivables/{id} { allow read, write: if false; match /history/{h} { allow read, write: if false; } } // công nợ: chỉ qua máy chủ
+    match /receivablePlans/{id} { allow read, write: if false; }
+    match /receivablePayments/{id} { allow read, write: if false; }
+    match /reportAuditLogs/{id} { allow read, write: if false; } // nhật ký xuất báo cáo: chỉ ghi/đọc qua máy chủ
     match /emailLogs/{id} { allow read, write: if false; match /{sub=**} { allow read, write: if false; } }
     match /contractSettings/{id} { allow read, write: if false; }
     match /contractVersions/{id} { allow read, write: if false; }

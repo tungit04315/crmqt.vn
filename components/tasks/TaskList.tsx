@@ -7,6 +7,7 @@ import { api, download } from '@/lib/api';
 import { Alert, FormFooter, L, inp } from '@/components/ui/form';
 import { Modal } from '@/components/ui/Modal';
 import { PRIORITIES, PRIORITY_LABEL, type BulkRes, type TaskDto, type TaskListRes, type TaskMeta, type TaskPriority, type TaskStats, type TaskView } from '@/types/task';
+import CustomerFilter from './CustomerFilter';
 import { OverdueBadge, PriorityBadge, StatusBadge, errMsg, fmtDT, sel, useTaskMeta } from './ui';
 
 const TITLE: Record<TaskView, [string, string]> = {
@@ -19,13 +20,13 @@ const TITLE: Record<TaskView, [string, string]> = {
 };
 const Card = ({ label, v, c }: { label: string; v: number | undefined; c?: string }) => <div className="rounded-xl border border-slate-200 bg-white p-3"><div className="text-xs text-slate-500">{label}</div><div className={`text-2xl font-bold ${c ?? 'text-slate-900'}`}>{v ?? '—'}</div></div>;
 const PAGE = 20;
-const EMPTY = { q: '', status: '', priority: '', ownerUid: '', type: '', from: '', to: '' };
+const EMPTY = { q: '', status: '', priority: '', ownerUid: '', customerId: '', type: '', from: '', to: '' };
 type F = typeof EMPTY;
 type Page = { sig: string; items: TaskDto[]; next: string | null; partial: boolean };
 
 export default function TaskList({ view }: { view: TaskView }) {
   const { meta } = useTaskMeta();
-  const [f, setF] = useState<F>(EMPTY); const [qInput, setQInput] = useState(''); const [tick, setTick] = useState(0);
+  const [f, setF] = useState<F>(EMPTY); const [qInput, setQInput] = useState(''); const [cusLabel, setCusLabel] = useState(''); const [tick, setTick] = useState(0);
   const [page, setPage] = useState<Page | null>(null); const [fail, setFail] = useState<{ sig: string; message: string } | null>(null); const [stats, setStats] = useState<TaskStats | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set()); const [bulk, setBulk] = useState<'assign' | 'priority' | 'status' | null>(null);
   const [moreBusy, setMoreBusy] = useState(false); const [exporting, setExporting] = useState(false);
@@ -74,10 +75,11 @@ export default function TaskList({ view }: { view: TaskView }) {
       {meta && view !== 'done' && view !== 'overdue' && view !== 'trash' && <select value={f.status} onChange={e => set({ status: e.target.value })} className={sel}><option value="">Mọi trạng thái</option>{meta.config.statuses.filter(s => s.active).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select>}
       <select value={f.priority} onChange={e => set({ priority: e.target.value })} className={sel}><option value="">Mọi mức ưu tiên</option>{PRIORITIES.map(p => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</select>
       {meta && view !== 'mine' && meta.staff.length > 1 && <select value={f.ownerUid} onChange={e => set({ ownerUid: e.target.value })} className={sel}><option value="">Mọi người thực hiện</option>{meta.staff.map(s => <option key={s.uid} value={s.uid}>{s.displayName}</option>)}</select>}
+      <CustomerFilter value={f.customerId} label={cusLabel} onChange={(id, name) => { set({ customerId: id }); setCusLabel(name); }} />
       {meta && <select value={f.type} onChange={e => set({ type: e.target.value })} className={sel}><option value="">Mọi loại</option>{meta.config.types.map(t => <option key={t}>{t}</option>)}</select>}
       <label className="flex items-center gap-1 text-xs text-slate-500">Deadline từ<input type="date" value={f.from} onChange={e => set({ from: e.target.value })} className={sel} /></label>
       <label className="flex items-center gap-1 text-xs text-slate-500">đến<input type="date" value={f.to} onChange={e => set({ to: e.target.value })} className={sel} /></label>
-      {active && <button onClick={() => { setF(EMPTY); setQInput(''); }} className="text-xs text-blue-600">Xóa bộ lọc</button>}
+      {active && <button onClick={() => { setF(EMPTY); setQInput(''); setCusLabel(''); }} className="text-xs text-blue-600">Xóa bộ lọc</button>}
     </div>
     {canBulk && picked.size > 0 && <div className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-sm"><b>{picked.size}</b> đã chọn
       <button onClick={() => setBulk('assign')} className="rounded-lg bg-white px-3 py-1 text-xs">Chuyển người thực hiện</button>
