@@ -25,8 +25,8 @@ import { pdfDefinition, reportFileName, toCsv, toMatrix } from '../reports/expor
 import type { ReportResult } from '../reports/types';
 
 const CRM_LIMIT = 3000, PAGE_LIMIT = 50, MAX_PAGES = 20; // tasks/care phân trang theo con trỏ: tối đa 1.000 bản ghi mới nhất
-interface W<T> { ownerUid: string; departmentId: string | null; customerId?: string; customerName?: string; row: T }
-interface Loaded<T> { items: W<T>[]; partial: boolean }
+export interface W<T> { ownerUid: string; departmentId: string | null; customerId?: string; customerName?: string; row: T }
+export interface Loaded<T> { items: W<T>[]; partial: boolean }
 const iso = (t: unknown): string | null => (t instanceof Timestamp ? t.toDate().toISOString() : null);
 const forbidden = (m = 'Bạn không có quyền xem báo cáo này.') => new HttpError(403, 'forbidden', m);
 
@@ -36,7 +36,7 @@ async function userMap(orgId: string) {
 }
 
 // ---------------- Tải dữ liệu theo từng báo cáo ----------------
-async function loadCustomers(c: Ctx): Promise<Loaded<CustomerIn>> {
+export async function loadCustomers(c: Ctx): Promise<Loaded<CustomerIn>> {
   const scope = crmScope('customers', c); if (scope.kind === 'none') throw forbidden(scope.reason);
   const [snap, users] = await Promise.all([adminDb().collection('customers').where('organizationId', '==', c.orgId).limit(CRM_LIMIT + 1).get(), userMap(c.orgId)]);
   const items = snap.docs.filter(d => !d.data().deletedAt).slice(0, CRM_LIMIT).map(d => {
@@ -54,7 +54,7 @@ async function loadLeads(c: Ctx): Promise<Loaded<LeadIn>> {
   }).filter(w => inDataScope(scope, w));
   return { items, partial: snap.size > CRM_LIMIT };
 }
-async function loadOpps(c: Ctx): Promise<Loaded<OppIn>> {
+export async function loadOpps(c: Ctx): Promise<Loaded<OppIn>> {
   const r = await listOpportunities(c);
   return { partial: r.truncated, items: r.items.map(o => ({ ownerUid: o.ownerUid, departmentId: o.departmentId, customerId: o.customerId, customerName: o.customerName, row: { id: o.id, code: o.code, title: o.title, customerName: o.customerName, value: o.value, probability: o.probability, stageName: o.stageName, status: o.status, lostReason: o.lostReason, createdAt: o.createdAt, closedAt: o.closedAt, ownerUid: o.ownerUid, ownerName: o.ownerName } })) };
 }
@@ -62,11 +62,11 @@ async function loadQuotes(c: Ctx): Promise<Loaded<QuoteIn>> {
   const r = await listQuotations(c);
   return { partial: r.truncated, items: r.items.map(q => ({ ownerUid: q.ownerUid, departmentId: q.departmentId, customerId: q.customerId, customerName: q.customerName, row: { id: q.id, code: q.code, title: q.title, customerName: q.customerName, status: q.effectiveStatus, statusLabel: Q_STATUS_LABEL[q.effectiveStatus] ?? q.effectiveStatus, grandTotal: q.status === 'cancelled' ? 0 : q.grandTotal, issueDate: q.issueDate, ownerUid: q.ownerUid, ownerName: q.ownerName } })) };
 }
-async function loadContracts(c: Ctx): Promise<Loaded<ContractIn>> {
+export async function loadContracts(c: Ctx): Promise<Loaded<ContractIn>> {
   const r = await listContracts(c);
   return { partial: r.truncated, items: r.items.map(k => ({ ownerUid: k.ownerUid, departmentId: k.departmentId, customerId: k.customerId, customerName: k.customerName, row: { id: k.id, code: k.code, title: k.title, customerName: k.customerName, typeLabel: k.docKind ? KIND_SIGN_FIELDS[k.docKind] : TYPE_LABEL[k.type], status: k.status, effectiveStatus: k.effectiveStatus, statusLabel: C_STATUS_LABEL[k.effectiveStatus] ?? k.effectiveStatus, value: k.value, signedDate: k.signedDate, endDate: k.endDate, createdAt: k.createdAt, ownerUid: k.ownerUid, ownerName: k.ownerName } })) };
 }
-async function loadReceivables(c: Ctx): Promise<Loaded<RecvIn>> {
+export async function loadReceivables(c: Ctx): Promise<Loaded<RecvIn>> {
   const [r, p] = await Promise.all([listReceivables(c), listPaymentsInScope(c)]);
   const debts: W<RecvIn>[] = r.items.map(x => ({ ownerUid: x.ownerUid, departmentId: x.departmentId, customerId: x.customerId, customerName: x.customerName, row: { kind: 'debt', id: x.id, contractId: x.contractId, contractCode: x.contractCode, customerName: x.customerName, label: x.label, amount: x.amount, paidAmount: x.paidAmount, dueDate: x.dueDate, ownerUid: x.ownerUid, ownerName: x.ownerName } }));
   const cusOf = new Map<string, string>(r.items.map(x => [x.id, x.customerId] as [string, string])); // lần thu thừa hưởng khách hàng của khoản phải thu
@@ -78,14 +78,14 @@ async function paged<T>(fetchPage: (cursor: string) => Promise<{ items: T[]; nex
   for (let i = 0; i < MAX_PAGES; i++) { const r = await fetchPage(cursor); out.push(...r.items); if (!r.nextCursor) return { items: out, partial: false }; cursor = r.nextCursor; }
   return { items: out, partial: true };
 }
-async function loadTasks(c: Ctx): Promise<Loaded<TaskIn>> {
+export async function loadTasks(c: Ctx): Promise<Loaded<TaskIn>> {
   const r = await paged(async cursor => { const x = await listTasks(c, new URLSearchParams({ limit: String(PAGE_LIMIT), ...(cursor ? { cursor } : {}) })); return { items: x.items, nextCursor: x.nextCursor }; });
   const cfg = await getTaskConfig(c.orgId), label = new Map<string, string>(cfg.statuses.map(s => [s.key, s.label] as [string, string])); // hiển thị TÊN trạng thái, không phải mã nội bộ
   return { partial: r.partial, items: r.items.filter(t => !t.deleted).map(t => ({ ownerUid: t.ownerUid, departmentId: t.departmentId, customerId: t.customerId ?? undefined, customerName: t.customerName, row: { id: t.id, code: t.code, title: t.title, customerName: t.customerName, status: label.get(t.status) ?? t.status, statusGroup: t.statusGroup, deadlineAt: t.deadlineAt, completedAt: t.completedAt, overdue: t.overdue, createdAt: t.createdAt, ownerUid: t.ownerUid, ownerName: t.ownerName } })) };
 }
 const T_STATUS: Record<string, string> = { new: 'Mới', in_progress: 'Đang xử lý', waiting_customer: 'Chờ khách', resolved: 'Đã giải quyết', closed: 'Đã đóng' };
 const T_PRIO: Record<string, string> = { low: 'Thấp', normal: 'Trung bình', medium: 'Trung bình', high: 'Cao', urgent: 'Khẩn cấp' };
-async function loadCare(c: Ctx): Promise<Loaded<TicketIn>> {
+export async function loadCare(c: Ctx): Promise<Loaded<TicketIn>> {
   const r = await paged(async cursor => { const x = await listTickets(c, new URLSearchParams({ limit: String(PAGE_LIMIT), ...(cursor ? { cursor } : {}) })); return { items: x.items, nextCursor: x.nextCursor }; });
   return { partial: r.partial, items: r.items.map(t => ({ ownerUid: t.assigneeUid ?? '', departmentId: t.departmentId, customerId: t.customerId || undefined, customerName: t.customerName, row: { id: t.id, code: t.code, title: t.title, status: t.status, statusLabel: T_STATUS[t.status] ?? t.status, priorityLabel: T_PRIO[t.priority] ?? t.priority, customerName: t.customerName, assigneeName: t.assigneeName, receivedAt: t.receivedAt, firstRespondedAt: t.firstRespondedAt, resolvedAt: t.resolvedAt, resolveDueAt: t.resolveDueAt } })) };
 }
@@ -93,7 +93,7 @@ async function loadCare(c: Ctx): Promise<Loaded<TicketIn>> {
 // ---------------- Chạy báo cáo ----------------
 export interface ReportEnvelope { report: ReportResult; options: { owners: { uid: string; name: string }[]; departments: { id: string; name: string }[]; customers: { id: string; name: string }[] }; can: { export: boolean }; query: ReportQuery }
 
-async function departmentNames(orgId: string, ids: string[]) {
+export async function departmentNames(orgId: string, ids: string[]) {
   if (!ids.length) return [];
   const s = await adminDb().collection('departments').where('organizationId', '==', orgId).get();
   const m = new Map<string, string>(s.docs.map(d => [d.id, ((d.data().name as string | undefined) ?? d.id) as string] as [string, string]));
