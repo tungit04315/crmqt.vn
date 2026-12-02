@@ -25,3 +25,16 @@ export function actionError(code: string | undefined): string {
     default: return 'Không thể xử lý liên kết. Vui lòng thử lại hoặc yêu cầu liên kết mới.';
   }
 }
+
+/** Đổi liên kết do Firebase tạo (…firebaseapp.com/__/auth/action?mode=…&oobCode=…) thành liên kết trỏ về trang của chính hệ thống.
+ *  Mã `oobCode` không gắn với tên miền nên dùng được ở bất kỳ trang nào gọi confirmPasswordReset. Không hợp lệ → trả nguyên liên kết gốc. */
+export function rewriteActionLink(link: string, base: string | null | undefined): string {
+  if (!base || !/^https?:\/\/[^\s/]+$/i.test(base.replace(/\/+$/, ''))) return link;
+  try {
+    const u = new URL(link), mode = u.searchParams.get('mode'), code = u.searchParams.get('oobCode');
+    if (!mode || !code) return link;
+    const out = new URL('/auth/action', base.replace(/\/+$/, '')); out.searchParams.set('mode', mode); out.searchParams.set('oobCode', code);
+    const lang = u.searchParams.get('lang'); if (lang) out.searchParams.set('lang', lang);
+    return out.toString();
+  } catch { return link; }
+}

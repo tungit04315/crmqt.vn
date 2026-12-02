@@ -4,6 +4,7 @@ import { adminAuth, adminDb } from './firebase-admin';
 import { EmailJsMailer, type Mailer } from './mailer';
 import { HttpError } from './errors';
 import type { Ctx } from './auth';
+import { rewriteActionLink } from '../auth-action-core';
 import { ROLE_LABEL, assignableRoles, canEditTarget, canManageUsers, isManageRole, parseDepartment, parseNewUser, parseUserPatch, type RoleKey } from '../user-core';
 
 interface AuthLike { createUser(p: { email: string; displayName: string; disabled: boolean }): Promise<{ uid: string }>; updateUser(uid: string, p: { disabled?: boolean; displayName?: string }): Promise<unknown>; deleteUser(uid: string): Promise<void>; revokeRefreshTokens(uid: string): Promise<void>; generatePasswordResetLink(email: string): Promise<string> }
@@ -26,7 +27,7 @@ export async function listUsers(c: Ctx) {
 const inviteMail = (name: string, link: string, company: string) => ({ subject: `Tài khoản CRM của bạn đã được tạo`, html: `<div style="font-family:Arial,sans-serif;max-width:520px"><p>Xin chào <b>${esc(name)}</b>,</p><p>Tài khoản CRM của bạn tại <b>${esc(company)}</b> đã được tạo. Vui lòng bấm nút dưới đây để đặt mật khẩu và đăng nhập.</p><p><a href="${esc(link)}" style="background:#2563eb;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Đặt mật khẩu</a></p><p style="font-size:12px;color:#64748b">Nếu bạn không mong đợi email này, hãy bỏ qua.</p></div>` });
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export async function createUser(c: Ctx, raw: unknown) {
+export async function createUser(c: Ctx, raw: unknown, base?: string | null) {
   need(c);
   const p = parseNewUser(raw); if (!p.ok) throw new HttpError(400, 'invalid', p.error);
   const v = p.value;
@@ -41,7 +42,7 @@ export async function createUser(c: Ctx, raw: unknown) {
     await adminDb().doc(`users/${uid}`).set({ email: v.email, displayName: v.displayName, phoneNumber: v.phoneNumber, avatarUrl: null, role: v.role, organizationId: c.orgId, branchId: null, departmentId: v.departmentId, position: v.position, status: 'active', authProvider: 'password', lastLoginAt: null, createdBy: c.uid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     await audit(c.orgId, c, uid, 'create', { email: v.email, role: v.role, departmentId: v.departmentId });
   } catch (e) { await au.deleteUser(uid).catch(() => undefined); throw e; } // không để lại tài khoản đăng nhập mà không có hồ sơ
-  const link = await au.generatePasswordResetLink(v.email).catch(() => null);
+  const link = await au.generatePasswordResetLink(v.email).then(l => rewriteActionLink(l, base)).catch(() => null);
   let emailed = false;
   const mailer = link ? deps.mailer() : null;
   if (link && mailer) { try { const company = ((await adminDb().doc(`companyProfile/${c.orgId}`).get()).data()?.name as string) || 'công ty'; const m = inviteMail(v.displayName, link, company); await mailer.send({ to: v.email, toName: v.displayName, ...m }); emailed = true; } catch { /* admin vẫn có liên kết để gửi tay */ } }
@@ -72,12 +73,12 @@ export async function updateUser(c: Ctx, uid: string, raw: unknown) {
   return { ok: true };
 }
 
-export async function resetLink(c: Ctx, uid: string) {
+export async function resetLink(c: Ctx, uid: string, base?: string | null) {
   need(c);
   const u = (await adminDb().doc(`users/${uid}`).get()).data();
   if (!u || u.organizationId !== c.orgId) throw new HttpError(404, 'not-found', 'Không tìm thấy tài khoản.');
   if (!canEditTarget(c.role, u.role)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền với tài khoản này.');
-  const link = await deps.auth().generatePasswordResetLink(u.email);
+  const link = rewriteActionLink(await deps.auth().generatePasswordResetLink(u.email), base);
   await audit(c.orgId, c, uid, 'reset-password', {});
   return { setupLink: link };
 }
