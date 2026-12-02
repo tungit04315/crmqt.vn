@@ -92,7 +92,7 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
   : label === 'Báo cáo & Phân tích'
   ? { label, icon, href, children: [{ label: 'Trung tâm báo cáo', href: '/reports' }, ...REPORTS.map(r => ({ label: r.title, href: `/reports/${r.key}` }))] }
   : label === 'Cài đặt & Phân quyền'
-  ? { label, icon, href, children: [{ label: 'Thông tin doanh nghiệp', href: '/settings/company' }] }
+  ? { label, icon, href, children: [{ label: 'Thông tin doanh nghiệp', href: '/settings/company' }, { label: 'Tài khoản & Phân quyền', href: '/settings/users' }, { label: 'Phòng ban', href: '/settings/departments' }] }
   : { label, icon, href });
 
 // Khớp theo đường dẫn; mục con có đường dẫn dài hơn sẽ được ưu tiên
