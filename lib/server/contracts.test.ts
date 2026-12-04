@@ -17,7 +17,10 @@ const fails = (p: Promise<unknown>, status: number, code?: string) => assert.rej
 const doc = (id: string) => fake.data.get(`contracts/${id}`)!;
 const hist = (id: string) => fake.docsIn(`contracts/${id}/history`).map(p => fake.data.get(p)!);
 const body = (extra: Record<string, unknown> = {}) => ({ requestId: rid(), customerId: 'c1', title: 'HĐ dịch vụ', type: 'service', value: 10_000_000, startDate: '2026-01-01', endDate: '2026-12-31', paymentTerms: '30 ngày', ...extra });
-const mk = async (c: Ctx, extra: Record<string, unknown> = {}) => (await K.createContract(c, body(extra))).id;
+const mk = async (c: Ctx, extra: Record<string, unknown> = {}) => { // khách c1 thuộc người đang tạo (nhân viên KD chỉ tạo hợp đồng cho khách của mình)
+  if (c.role === 'sales') fake.data.set('customers/c1', { ...(fake.data.get('customers/c1') as object), ownerUid: c.uid, departmentId: c.departmentId });
+  return (await K.createContract(c, body(extra))).id;
+};
 const tr = (c: Ctx, id: string, action: string, extra: Record<string, unknown> = {}) => K.transitionContract(c, id, { action, ...extra });
 /** đưa hợp đồng tới trạng thái yêu cầu */
 async function toStatus(owner: Ctx, status: 'draft' | 'pending_approval' | 'pending_signature' | 'active', extra: Record<string, unknown> = {}) {
@@ -29,7 +32,7 @@ async function toStatus(owner: Ctx, status: 'draft' | 'pending_approval' | 'pend
 
 beforeEach(async () => {
   fake = new FakeDb(); K = await import('./contracts');
-  fake.data.set('customers/c1', { organizationId: 'org1', code: 'KH001', name: 'Công ty A', taxCode: '0312345678', address: '1 Lê Lợi', province: 'TP.HCM', deletedAt: null });
+  fake.data.set('customers/c1', { organizationId: 'org1', ownerUid: 'salesA', departmentId: 'dA', code: 'KH001', name: 'Công ty A', taxCode: '0312345678', address: '1 Lê Lợi', province: 'TP.HCM', deletedAt: null });
   fake.data.set('customers/c2', { organizationId: 'org2', code: 'KH900', name: 'Khác tổ chức', deletedAt: null });
   fake.data.set('contacts/ct1', { organizationId: 'org1', customerId: 'c1', name: 'Nguyễn Văn B' });
   fake.data.set('contacts/ct2', { organizationId: 'org1', customerId: 'cOther', name: 'Người khác' });
@@ -85,7 +88,7 @@ describe('tạo từ báo giá', () => {
   });
   it('không đổi được khách hàng của hợp đồng tạo từ báo giá', async () => {
     quote(); const id = (await K.createContract(salesA, { requestId: rid(), quotationId: 'q1' })).id;
-    fake.data.set('customers/c3', { organizationId: 'org1', code: 'KH003', name: 'C', deletedAt: null });
+    fake.data.set('customers/c3', { organizationId: 'org1', ownerUid: 'salesA', departmentId: 'dA', code: 'KH003', name: 'C', deletedAt: null });
     await fails(K.updateContract(salesA, id, { ...body({ customerId: 'c3' }), version: 1 }), 422, 'customer-locked');
   });
 });
@@ -263,5 +266,13 @@ describe('thiếu chỉ mục Firestore (chế độ dự phòng)', () => {
   });
   it('lỗi khác (không phải thiếu chỉ mục) KHÔNG bị nuốt', async () => {
     await assert.rejects(withBrokenOrderBy(() => K.listContracts(dir), () => { throw new Error('mất kết nối'); }), /mất kết nối/);
+  });
+});
+
+describe('phạm vi khách hàng khi tạo hợp đồng', () => {
+  it('nhân viên KD không tạo được hợp đồng cho khách của người khác; trưởng phòng được với khách của phòng', async () => {
+    fake.data.set('customers/c1', { ...(fake.data.get('customers/c1') as object), ownerUid: 'salesA', departmentId: 'dA' });
+    await fails(K.createContract(salesB, body()), 403, 'forbidden');
+    await K.createContract(mgrA, body()); await fails(K.createContract(mgrB, body()), 403, 'forbidden');
   });
 });

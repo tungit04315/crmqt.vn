@@ -15,27 +15,41 @@ service cloud.firestore {
       allow update: if isSuperAdmin();
     }
 
+    // Phạm vi xem Khách hàng (khớp lib/customer-scope.ts): vai trò toàn công ty xem tất cả; Trưởng phòng xem khách của phòng mình + khách mình phụ trách; còn lại chỉ khách mình phụ trách.
+    function custScope(d) {
+      return me().role in ['super_admin', 'director', 'accountant', 'operations', 'customer_service']
+        || d.ownerUid == request.auth.uid
+        || (me().role == 'manager' && me().departmentId != null && d.get('departmentId', null) == me().departmentId);
+    }
     match /customers/{id} {
-      allow read: if sameOrg(resource.data.organizationId);
+      allow read: if sameOrg(resource.data.organizationId) && custScope(resource.data);
       allow create: if sameOrg(request.resource.data.organizationId) && canWrite() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if sameOrg(resource.data.organizationId) && canWrite()
+      allow update: if sameOrg(resource.data.organizationId) && canWrite() && custScope(resource.data)
         && request.resource.data.organizationId == resource.data.organizationId
         && request.resource.data.code == resource.data.code;
       allow delete: if false; // chỉ xóa mềm
     }
 
+    // Phạm vi xem Lead (khớp lib/customer-scope.ts leadScopePlan): Quản trị/Giám đốc toàn công ty; Trưởng phòng: Lead của phòng + của mình; Nhân viên KD: của mình; vai trò khác: không xem.
+    function leadScope(d) {
+      return me().role in ['super_admin', 'director']
+        || (me().role in ['manager', 'sales'] && d.ownerUid == request.auth.uid)
+        || (me().role == 'manager' && me().departmentId != null && d.get('departmentId', null) == me().departmentId);
+    }
     match /leads/{id} {
-      allow read: if sameOrg(resource.data.organizationId);
+      allow read: if sameOrg(resource.data.organizationId) && leadScope(resource.data);
       allow create: if sameOrg(request.resource.data.organizationId) && canWrite() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if sameOrg(resource.data.organizationId) && canWrite()
+      allow update: if sameOrg(resource.data.organizationId) && canWrite() && leadScope(resource.data)
         && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.code == resource.data.code;
       allow delete: if false;
     }
 
+    // Người liên hệ theo phạm vi của khách hàng chứa nó.
+    function custOf(cid) { return get(/databases/$(database)/documents/customers/$(cid)).data; }
     match /contacts/{id} {
-      allow read: if sameOrg(resource.data.organizationId);
-      allow create: if sameOrg(request.resource.data.organizationId) && canWrite();
-      allow update: if sameOrg(resource.data.organizationId) && canWrite()
+      allow read: if sameOrg(resource.data.organizationId) && custScope(custOf(resource.data.customerId));
+      allow create: if sameOrg(request.resource.data.organizationId) && canWrite() && custScope(custOf(request.resource.data.customerId));
+      allow update: if sameOrg(resource.data.organizationId) && canWrite() && custScope(custOf(resource.data.customerId))
         && request.resource.data.organizationId == resource.data.organizationId && request.resource.data.customerId == resource.data.customerId;
       allow delete: if false;
     }
@@ -59,8 +73,13 @@ service cloud.firestore {
     }
 
     match /activities/{id} {
-      allow read: if sameOrg(resource.data.organizationId);
-      allow create: if sameOrg(request.resource.data.organizationId) && canWrite() && request.resource.data.createdBy == request.auth.uid;
+      // Xem: người tạo, vai trò toàn công ty, hoặc người có quyền xem khách hàng gắn với hoạt động.
+      allow read: if sameOrg(resource.data.organizationId)
+        && (resource.data.createdBy == request.auth.uid
+          || me().role in ['super_admin', 'director', 'accountant', 'operations', 'customer_service']
+          || custScope(custOf(resource.data.customerId)));
+      allow create: if sameOrg(request.resource.data.organizationId) && canWrite() && request.resource.data.createdBy == request.auth.uid
+        && custScope(custOf(request.resource.data.customerId));
       // Sales chỉ sửa/xóa mềm tương tác của mình; quản lý trở lên sửa được tất cả
       allow update: if sameOrg(resource.data.organizationId) && canWrite()
         && (resource.data.createdBy == request.auth.uid || me().role in ['super_admin', 'director', 'manager'])

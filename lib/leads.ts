@@ -4,11 +4,16 @@ import type { Lead, LeadInput, LeadStatus } from '@/types/lead';
 import type { CustomerInput } from '@/types/customer';
 import { emptyCustomer } from '@/types/customer';
 import type { UserProfile } from '@/types/user';
+import { leadScopePlan } from '@/lib/customer-scope';
+import { api } from '@/lib/api';
 
-export async function listLeads(org: string): Promise<Lead[]> {
-  const s = await getDocs(query(collection(db, 'leads'), where('organizationId', '==', org)));
-  return s.docs.map(d => ({ id: d.id, ...d.data() }) as Lead).filter(l => !l.deletedAt)
-    .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
+export async function listLeads(p: UserProfile): Promise<Lead[]> {
+  const seen = new Map<string, Lead>();
+  for (const q of leadScopePlan(p)) {
+    const cons = [where('organizationId', '==', p.organizationId), ...(q.ownerUid ? [where('ownerUid', '==', q.ownerUid)] : []), ...(q.departmentId ? [where('departmentId', '==', q.departmentId)] : [])];
+    (await getDocs(query(collection(db, 'leads'), ...cons))).docs.forEach(d => seen.set(d.id, { id: d.id, ...d.data() } as Lead));
+  }
+  return [...seen.values()].filter(l => !l.deletedAt).sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
 }
 export async function getLead(id: string, org: string): Promise<Lead | null> {
   const s = await getDoc(doc(db, 'leads', id));
@@ -16,21 +21,16 @@ export async function getLead(id: string, org: string): Promise<Lead | null> {
   const l = { id: s.id, ...s.data() } as Lead;
   return l.organizationId === org && !l.deletedAt ? l : null;
 }
-export async function findLeadDuplicate(org: string, v: LeadInput): Promise<Lead | null> {
-  for (const f of ['phone', 'email'] as const) {
-    if (!v[f]) continue;
-    const s = await getDocs(query(collection(db, 'leads'), where('organizationId', '==', org), where(f, '==', v[f])));
-    const hit = s.docs.map(d => ({ id: d.id, ...d.data() }) as Lead).find(l => !l.deletedAt);
-    if (hit) return hit;
-  }
-  return null;
+/** Kiểm tra trùng trên TOÀN công ty qua máy chủ (nhân viên chỉ đọc được Lead của mình). */
+export async function findLeadDuplicate(_org: string, v: LeadInput): Promise<Pick<Lead, 'code' | 'name'> | null> {
+  return (await api<{ duplicate: Pick<Lead, 'code' | 'name'> | null }>('/api/leads/duplicate', { method: 'POST', json: { phone: v.phone, email: v.email } })).duplicate;
 }
 export async function createLead(p: UserProfile, v: LeadInput): Promise<string> {
   const ref = doc(collection(db, 'leads')), counter = doc(db, 'counters', `${p.organizationId}_lead`);
   await runTransaction(db, async tx => {
     const n = ((await tx.get(counter)).data()?.value ?? 0) + 1;
     tx.set(counter, { value: n });
-    tx.set(ref, { ...v, code: `LD${String(n).padStart(5, '0')}`, organizationId: p.organizationId, status: 'new', ownerUid: p.uid, ownerName: p.displayName,
+    tx.set(ref, { ...v, code: `LD${String(n).padStart(5, '0')}`, organizationId: p.organizationId, status: 'new', ownerUid: p.uid, ownerName: p.displayName, departmentId: p.departmentId ?? null,
       convertedCustomerId: null, createdBy: p.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), deletedAt: null });
   });
   return ref.id;
@@ -57,7 +57,7 @@ export async function convertLead(p: UserProfile, lead: Lead, existingId?: strin
     else n = ((await tx.get(counter)).data()?.value ?? 0) + 1;
     if (!existingId) {
       tx.set(counter, { value: n });
-      tx.set(custRef, { ...leadToCustomerInput(lead), code: `KH${String(n).padStart(5, '0')}`, organizationId: p.organizationId, ownerUid: lead.ownerUid, ownerName: lead.ownerName,
+      tx.set(custRef, { ...leadToCustomerInput(lead), code: `KH${String(n).padStart(5, '0')}`, organizationId: p.organizationId, ownerUid: lead.ownerUid, ownerName: lead.ownerName, departmentId: lead.ownerUid === p.uid ? (p.departmentId ?? null) : null,
         createdBy: p.uid, updatedBy: p.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), deletedAt: null });
     }
     if (addContact) tx.set(doc(collection(db, 'contacts')), { organizationId: p.organizationId, customerId: custRef.id, name: lead.contactName, position: '', department: '',

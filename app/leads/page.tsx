@@ -11,7 +11,7 @@ export default function LeadsPage() {
   const { profile } = useAuth();
   const [rows, setRows] = useState<Lead[] | null>(null); const [error, setError] = useState(false);
   const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [page, setPage] = useState(0);
-  useEffect(() => { if (profile) listLeads(profile.organizationId).then(setRows).catch(() => setError(true)); }, [profile]);
+  useEffect(() => { if (profile) listLeads(profile).then(setRows).catch(() => setError(true)); }, [profile]);
   const all = rows ?? [];
   const list = useMemo(() => all.filter(l => (!st || l.status === st) && (!q || [l.name, l.code, l.contactName, l.phone, l.email].some(x => x?.toLowerCase().includes(q.toLowerCase())))), [all, q, st]);
   const conv = all.filter(l => l.status === 'converted').length;

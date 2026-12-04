@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { adminDb } from './firebase-admin';
 import { HttpError } from './errors';
+import { assertCustomerAccess } from './customer-access';
 import type { Ctx } from './auth';
 import { actorOf, customerMap } from './opportunities';
 import { getCompany } from './company';
@@ -64,9 +65,10 @@ export async function getQuotation(c: Ctx, id: string): Promise<QuotationDetail>
 }
 
 // ---------------- Kiểm tra liên kết ----------------
-async function validateRefs(c: Ctx, v: QuoteInput) {
+async function validateRefs(c: Ctx, v: QuoteInput, prevCustomerId?: string) {
   const db = adminDb();
   if (!(await customerMap(c.orgId, [v.customerId])).has(v.customerId)) throw new HttpError(400, 'bad-customer', 'Khách hàng không tồn tại hoặc đã bị xóa.');
+  if (v.customerId !== prevCustomerId) await assertCustomerAccess(c, v.customerId); // chỉ khi tạo mới hoặc ĐỔI khách hàng
   if (v.opportunityId) {
     const o = (await db.doc(`opportunities/${v.opportunityId}`).get()).data();
     if (!o || o.organizationId !== c.orgId || o.deletedAt) throw new HttpError(400, 'bad-opportunity', 'Cơ hội không tồn tại hoặc đã bị xóa.');
@@ -121,7 +123,7 @@ export async function updateQuotation(c: Ctx, id: string, raw: unknown) {
   const version = body(raw).version; if (typeof version !== 'number') throw new HttpError(400, 'invalid', 'Thiếu số phiên bản.');
   const pre = (await qcol().doc(id).get()).data() as QDoc | undefined;
   if (!pre || pre.organizationId !== c.orgId || pre.deletedAt || !inScope(scopeOf(actorOf(c)), pre)) throw notFound(); // kiểm tra phạm vi TRƯỚC mọi kiểm tra khác để không lộ sự tồn tại
-  await validateRefs(c, p.value);
+  await validateRefs(c, p.value, pre.customerId);
   const calc = computeQuotation(p.value.items), db = adminDb();
   const [cm, om, cts] = await Promise.all([customerMap(c.orgId, [pre.customerId, p.value.customerId]), oppMap(c.orgId, [pre.opportunityId, p.value.opportunityId]),
     Promise.all([pre.contactId, p.value.contactId].map(x => (x ? db.doc(`contacts/${x}`).get() : Promise.resolve(null))))]);

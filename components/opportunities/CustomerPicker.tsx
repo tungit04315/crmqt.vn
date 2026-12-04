@@ -10,7 +10,7 @@ import type { Customer } from '@/types/customer';
 export default function CustomerPicker({ value, onChange, fallbackLabel }: { value: string; onChange: (id: string) => void; fallbackLabel?: string }) {
   const { profile } = useAuth();
   const [rows, setRows] = useState<Customer[] | null>(null); const [q, setQ] = useState(''); const [open, setOpen] = useState(false); const [err, setErr] = useState(false);
-  useEffect(() => { if (profile) listCustomers(profile.organizationId).then(setRows).catch(() => setErr(true)); }, [profile]);
+  useEffect(() => { if (profile) listCustomers(profile).then(setRows).catch(() => setErr(true)); }, [profile]);
   const sel = rows?.find(c => c.id === value);
   const list = useMemo(() => (rows ?? []).filter(c => !q || [c.name, c.code, c.phone, c.taxCode].some(x => x?.toLowerCase().includes(q.toLowerCase()))).slice(0, 8), [rows, q]);
   if (value && !open) return (<div className="flex h-10 items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-3 text-sm">

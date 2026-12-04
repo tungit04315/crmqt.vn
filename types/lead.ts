@@ -4,7 +4,7 @@ export type LeadStatus = 'new' | 'contacting' | 'qualified' | 'converted' | 'los
 export interface Lead {
   id: string; code: string; organizationId: string; name: string; contactName: string; phone: string; email: string; website: string;
   industry: string; need: string; interest: string; source: string; status: LeadStatus; note: string;
-  ownerUid: string; ownerName: string; convertedCustomerId: string | null;
+  ownerUid: string; ownerName: string; departmentId?: string | null; convertedCustomerId: string | null;
   createdBy: string; createdAt: Timestamp; updatedAt: Timestamp; deletedAt: Timestamp | null;
 }
 export type LeadInput = Pick<Lead, 'name' | 'contactName' | 'phone' | 'email' | 'website' | 'industry' | 'need' | 'interest' | 'source' | 'note'>;

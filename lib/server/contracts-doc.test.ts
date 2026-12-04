@@ -23,7 +23,7 @@ const create = (c: Ctx, extra: Record<string, unknown> = {}, kind = 'web', doc: 
 
 beforeEach(async () => {
   fake = new FakeDb(); K = await import('./contracts');
-  fake.data.set('customers/c1', { organizationId: 'org1', code: 'KH001', name: 'Công ty A', deletedAt: null });
+  fake.data.set('customers/c1', { organizationId: 'org1', ownerUid: 'salesA', departmentId: 'dA', code: 'KH001', name: 'Công ty A', deletedAt: null });
   fake.data.set('contacts/ct1', { organizationId: 'org1', customerId: 'c1', name: 'Nguyễn Văn B' });
   fake.data.set('companyProfile/org1', { name: 'Công ty B', taxCode: '0101010101', address: 'Hà Nội', phone: '1900', email: 'b@b.vn', bankName: 'VCB', bankAccount: '123', bankHolder: 'CT B' });
 });

@@ -2,13 +2,17 @@ import { collection, doc, getDoc, getDocs, query, runTransaction, serverTimestam
 import { db } from '@/lib/firebase/config';
 import type { Customer, CustomerInput } from '@/types/customer';
 import type { UserProfile } from '@/types/user';
+import { api } from '@/lib/api';
+import { customerScopePlan } from '@/lib/customer-scope';
 
 const col = () => collection(db, 'customers');
 
-export async function listCustomers(org: string): Promise<Customer[]> {
-  const snap = await getDocs(query(col(), where('organizationId', '==', org)));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }) as Customer).filter(c => !c.deletedAt)
-    .sort((a, b) => (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0));
+/** Danh sách khách hàng THEO PHẠM VI của người dùng (xem lib/customer-scope.ts). Quy tắc Firestore cũng chặn ở phía máy chủ nên truy vấn phải có đúng ràng buộc. */
+export async function listCustomers(p: UserProfile): Promise<Customer[]> {
+  const snaps = await Promise.all(customerScopePlan(p).map(q => getDocs(query(col(), where('organizationId', '==', p.organizationId),
+    ...(q.ownerUid ? [where('ownerUid', '==', q.ownerUid)] : []), ...(q.departmentId ? [where('departmentId', '==', q.departmentId)] : [])))));
+  const byId = new Map<string, Customer>(); for (const s of snaps) for (const d of s.docs) byId.set(d.id, { id: d.id, ...d.data() } as Customer);
+  return [...byId.values()].filter(c => !c.deletedAt).sort((a, b) => (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0));
 }
 
 export async function getCustomer(id: string, org: string): Promise<Customer | null> {
@@ -18,16 +22,10 @@ export async function getCustomer(id: string, org: string): Promise<Customer | n
   return c.organizationId === org && !c.deletedAt ? c : null;
 }
 
-/** Trả về khách hàng đã tồn tại (trùng MST / SĐT / email) hoặc null */
-export async function findDuplicate(org: string, v: CustomerInput, excludeId?: string): Promise<Customer | null> {
-  for (const f of ['taxCode', 'phone', 'email'] as const) {
-    const val = v[f].trim().toLowerCase();
-    if (!val) continue;
-    const snap = await getDocs(query(col(), where('organizationId', '==', org), where(f, '==', v[f].trim())));
-    const hit = snap.docs.map(d => ({ id: d.id, ...d.data() }) as Customer).find(c => !c.deletedAt && c.id !== excludeId);
-    if (hit) return hit;
-  }
-  return null;
+/** Kiểm tra trùng MST / SĐT / email TRÊN TOÀN CÔNG TY (máy chủ), chỉ trả về mã + tên khách để báo "nghi trùng" — không lộ thêm dữ liệu khác. */
+export async function findDuplicate(_org: string, v: CustomerInput, excludeId?: string): Promise<Pick<Customer, 'id' | 'code' | 'name'> | null> {
+  const r = await api<{ duplicate: Pick<Customer, 'id' | 'code' | 'name'> | null }>('/api/customers/duplicate', { method: 'POST', json: { taxCode: v.taxCode, phone: v.phone, email: v.email, excludeId: excludeId ?? null } });
+  return r.duplicate;
 }
 
 export async function createCustomer(p: UserProfile, v: CustomerInput): Promise<string> {
@@ -36,7 +34,7 @@ export async function createCustomer(p: UserProfile, v: CustomerInput): Promise<
     const n = ((await tx.get(counter)).data()?.value ?? 0) + 1; // mã tự sinh, không trùng
     tx.set(counter, { value: n });
     tx.set(ref, { ...v, code: `KH${String(n).padStart(5, '0')}`, organizationId: p.organizationId,
-      ownerUid: p.uid, ownerName: p.displayName, createdBy: p.uid, updatedBy: p.uid,
+      ownerUid: p.uid, ownerName: p.displayName, departmentId: p.departmentId ?? null, createdBy: p.uid, updatedBy: p.uid,
       createdAt: serverTimestamp(), updatedAt: serverTimestamp(), deletedAt: null });
   });
   return ref.id;

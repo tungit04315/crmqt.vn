@@ -5,6 +5,7 @@ import { FieldPath, FieldValue, Timestamp, type DocumentReference, type Query, t
 import { adminDb } from './firebase-admin';
 import { HttpError } from './errors';
 import type { Ctx } from './auth';
+import { assertCustomerAccess } from './customer-access';
 import {
   BULK_MAX, OVERDUE_GRACE_MS, can, canAssignTo, diffTask, dueReminder, firstOfGroup, flagsOf, formatDateTime, formatTaskCode, groupOf, isOverdue, isTerminal, overdueDays,
   parseBulk, parseComment, parseConfig, parseLink, parseListQuery, parseReason, parseStatusChange, parseTaskInput, parseWork, scopeOf, statusDef, tasksCsv, vnDayStart,
@@ -87,9 +88,10 @@ async function loadUser(orgId: string, uid: string): Promise<UserLite | null> {
   if (!u || u.organizationId !== orgId) return null;
   return { uid, displayName: (u.displayName || u.email || uid) as string, email: (u.email as string) ?? '', role: u.role as string, status: u.status as string, departmentId: (u.departmentId ?? null) as string | null, branchId: (u.branchId ?? null) as string | null };
 }
-async function requireCustomer(orgId: string, id: string) {
+async function requireCustomer(c: Ctx, id: string) {
   const d = (await adminDb().doc(`customers/${id}`).get()).data();
-  if (!d || d.organizationId !== orgId || d.deletedAt) throw new HttpError(400, 'bad-customer', 'Khách hàng không tồn tại hoặc đã bị xóa.');
+  if (!d || d.organizationId !== c.orgId || d.deletedAt) throw new HttpError(400, 'bad-customer', 'Khách hàng không tồn tại hoặc đã bị xóa.');
+  await assertCustomerAccess(c, id);
   return { code: (d.code as string) ?? '', name: (d.name as string) ?? '' };
 }
 
@@ -259,7 +261,7 @@ export async function createTask(c: Ctx, raw: unknown) {
   const requestId = typeof body(raw).requestId === 'string' ? (body(raw).requestId as string) : '';
   if (!/^[A-Za-z0-9-]{16,64}$/.test(requestId)) throw new HttpError(400, 'invalid', 'Thiếu mã yêu cầu.');
   const v = p.value; requireSelfOnlyForStaff(c, v);
-  const [people, customer] = await Promise.all([resolvePeople(c, v), v.customerId ? requireCustomer(c.orgId, v.customerId) : Promise.resolve(null)]);
+  const [people, customer] = await Promise.all([resolvePeople(c, v), v.customerId ? requireCustomer(c, v.customerId) : Promise.resolve(null)]);
   const db = adminDb(), ref = col().doc(`${c.uid.slice(0, 10)}_${requestId}`), counter = db.doc(`counters/${c.orgId}_task`), now = Date.now(), t = Timestamp.fromMillis(now);
   const group = groupOf(cfg, v.status), collabUids = people.collaborators.map(x => x.uid), leader = people.team?.leaderUid ?? null;
   // ID cố định theo requestId: gửi lại cùng yêu cầu không tạo thêm công việc
@@ -314,7 +316,7 @@ export async function updateTask(c: Ctx, id: string, raw: unknown) {
   if (!samePeople && !can.reassign(a, refOf(pre))) throw forbid('Chỉ trưởng phòng / quản lý trong phạm vi được đổi người thực hiện, người phối hợp hoặc nhóm.');
   const [people, customer] = await Promise.all([
     samePeople ? Promise.resolve<People | null>(null) : resolvePeople(c, v, pre),
-    v.customerId === pre.customerId ? Promise.resolve(v.customerId ? { code: pre.customerCode, name: pre.customerName } : null) : v.customerId ? requireCustomer(c.orgId, v.customerId) : Promise.resolve(null),
+    v.customerId === pre.customerId ? Promise.resolve(v.customerId ? { code: pre.customerCode, name: pre.customerName } : null) : v.customerId ? requireCustomer(c, v.customerId) : Promise.resolve(null),
   ]);
   return mutate(c, id, { version }, d => {
     if (!can.edit(a, refOf(d))) throw forbid(isTerminal(d.statusGroup) ? 'Công việc đã hoàn thành / hủy. Hãy mở lại trước khi chỉnh sửa.' : 'Bạn không có quyền sửa công việc này.');

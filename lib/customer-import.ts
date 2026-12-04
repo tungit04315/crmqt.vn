@@ -13,7 +13,7 @@ export async function importCustomers(p: UserProfile, rows: CustomerInput[], onP
         const n = (await tx.get(counter)).data()?.value ?? 0;
         tx.set(counter, { value: n + chunk.length });
         chunk.forEach((v, j) => tx.set(doc(collection(db, 'customers')), { ...v, code: `KH${String(n + j + 1).padStart(5, '0')}`, organizationId: p.organizationId,
-          ownerUid: p.uid, ownerName: p.displayName, createdBy: p.uid, updatedBy: p.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), deletedAt: null }));
+          ownerUid: p.uid, ownerName: p.displayName, departmentId: p.departmentId ?? null, createdBy: p.uid, updatedBy: p.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), deletedAt: null }));
       });
       created += chunk.length;
     } catch { failed += chunk.length; }

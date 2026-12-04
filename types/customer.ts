@@ -8,10 +8,10 @@ export interface Customer {
   phone: string; email: string; address: string; province: string; district: string; representative: string;
   industry: string; size: string; groupName: string; source: string;
   status: CustomerStatus; potential: 'low' | 'medium' | 'high'; isVip: boolean;
-  ownerUid: string; ownerName: string; note: string;
+  ownerUid: string; ownerName: string; departmentId?: string | null; note: string;
   createdBy: string; updatedBy: string; createdAt: Timestamp; updatedAt: Timestamp; deletedAt: Timestamp | null;
 }
-export type CustomerInput = Omit<Customer, 'id' | 'code' | 'organizationId' | 'createdBy' | 'updatedBy' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'ownerUid' | 'ownerName'>;
+export type CustomerInput = Omit<Customer, 'id' | 'code' | 'organizationId' | 'createdBy' | 'updatedBy' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'ownerUid' | 'ownerName' | 'departmentId'>;
 
 export const TYPE_LABEL: Record<CustomerType, string> = { company: 'Doanh nghiệp', individual: 'Cá nhân' };
 export const STATUS_LABEL: Record<CustomerStatus, string> = { active: 'Đang hoạt động', paused: 'Tạm ngưng' };

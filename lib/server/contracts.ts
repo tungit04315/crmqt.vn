@@ -17,6 +17,7 @@ import { endDateOfDoc, parseDocContract } from '../contract-doc/model';
 import type { ContractDocData, ContractKind, PartyB } from '../contract-doc/types';
 import { renderContractPdf } from './contract-pdf';
 import { getCompany } from './company';
+import { assertCustomerAccess } from './customer-access';
 
 const LIMIT = 1000;
 const COL = { contracts: 'contracts', versions: 'contractVersions', appendices: 'contractAppendices', records: 'contractRecords', requests: 'contractRequests', links: 'contractLinks', numbers: 'contractNumbers', settings: 'contractSettings' } as const;
@@ -137,6 +138,7 @@ export async function createContract(c: Ctx, raw: unknown) {
   }
   const p = parseContract(merged); if (!p.ok) throw new HttpError(400, 'invalid', p.error);
   const cust = (await customerMap(c.orgId, [p.value.customerId])).get(p.value.customerId); if (!cust) throw new HttpError(400, 'invalid', 'Khách hàng không tồn tại hoặc không thuộc tổ chức của bạn.');
+  if (!quotation) await assertCustomerAccess(c, p.value.customerId);
   const cd = (await db.doc(`customers/${p.value.customerId}`).get()).data() ?? {};
   await checkContact(c.orgId, p.value.customerId, p.value.contactId);
   const ref = col('contracts').doc(`${c.uid.slice(0, 10)}_${requestId}`), counter = db.doc(`counters/${c.orgId}_contract`), link = quotation ? db.doc(`${COL.links}/${c.orgId}_${quotation.id}`) : null;
@@ -180,6 +182,7 @@ export async function createDocContract(c: Ctx, raw: unknown) {
   }
   const contactId = typeof b.contactId === 'string' && b.contactId ? b.contactId : null;
   const cust = (await customerMap(c.orgId, [customerId])).get(customerId); if (!cust) throw new HttpError(400, 'invalid', 'Khách hàng không tồn tại hoặc không thuộc tổ chức của bạn.');
+  if (!quotationId) await assertCustomerAccess(c, customerId);
   await checkContact(c.orgId, customerId, contactId);
   const d = doc.value, ref = col('contracts').doc(`${c.uid.slice(0, 10)}_${requestId}`), counter = db.doc(`counters/${c.orgId}_contract`), nref = db.doc(`${COL.numbers}/${numberKey(c.orgId, d.data.contractNumber)}`), sref = db.doc(`${COL.settings}/${c.orgId}`);
   const link = quotation ? db.doc(`${COL.links}/${c.orgId}_${quotation.id}`) : null;
@@ -247,6 +250,7 @@ export async function updateContract(c: Ctx, id: string, raw: unknown) {
   const pre = await loadContract(c, id); await checkContact(c.orgId, p.value.customerId, p.value.contactId);
   const cm = await customerMap(c.orgId, [pre.customerId, p.value.customerId]), db = adminDb();
   if (!cm.has(p.value.customerId)) throw new HttpError(400, 'invalid', 'Khách hàng không tồn tại hoặc không thuộc tổ chức của bạn.');
+  if (p.value.customerId !== pre.customerId) await assertCustomerAccess(c, p.value.customerId);
   if (pre.quotationId && p.value.customerId !== pre.customerId) throw new HttpError(422, 'customer-locked', 'Hợp đồng tạo từ báo giá không được đổi khách hàng.');
   const cts = await Promise.all([pre.contactId, p.value.contactId].map(x => (x ? db.doc(`contacts/${x}`).get() : Promise.resolve(null)))), ctName = (i: 0 | 1) => (cts[i]?.data()?.name as string | undefined) ?? '';
   return cmutate(c, id, { version }, d => {

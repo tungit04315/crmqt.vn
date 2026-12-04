@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp, type DocumentReference, type Query } from 'firebase-admin/firestore';
 import { adminDb } from './firebase-admin';
 import { HttpError } from './errors';
+import { assertCustomerAccess } from './customer-access';
 import type { Ctx } from './auth';
 import type { HistoryDto, OpportunityDto } from '@/types/opportunity';
 import { getConfig, stageNames } from './sales-config';
@@ -86,7 +87,7 @@ export async function createOpportunity(c: Ctx, raw: unknown) {
   const p = parseInput(raw); if (!p.ok) throw new HttpError(400, 'invalid', p.error);
   const b = body(raw), requestId = typeof b.requestId === 'string' ? b.requestId : '';
   if (!/^[A-Za-z0-9-]{16,64}$/.test(requestId)) throw new HttpError(400, 'invalid', 'Thiếu mã yêu cầu.');
-  await requireCustomer(c.orgId, p.value.customerId);
+  await requireCustomer(c.orgId, p.value.customerId); await assertCustomerAccess(c, p.value.customerId);
   const first = (await getConfig(c.orgId)).stages[0]; // cơ hội mới luôn vào giai đoạn đầu của cấu hình hiện hành
   let owner = { uid: c.uid, name: c.name, departmentId: c.departmentId, branchId: c.branchId };
   if (typeof b.ownerUid === 'string' && b.ownerUid && b.ownerUid !== c.uid) {
@@ -126,9 +127,10 @@ export async function mutate(c: Ctx, id: string, opts: { version?: number }, pla
 export async function updateOpportunity(c: Ctx, id: string, raw: unknown) {
   const p = parseInput(raw); if (!p.ok) throw new HttpError(400, 'invalid', p.error);
   const version = body(raw).version; if (typeof version !== 'number') throw new HttpError(400, 'invalid', 'Thiếu số phiên bản.');
-  const pre = (await col().doc(id).get()).data() as OppDoc | undefined; if (!pre || pre.organizationId !== c.orgId) throw notFound();
+  const pre = (await col().doc(id).get()).data() as OppDoc | undefined; if (!pre || pre.organizationId !== c.orgId || pre.deletedAt || !inScope(scopeOf(actorOf(c)), pre)) throw notFound(); // phạm vi TRƯỚC mọi kiểm tra khác: không lộ sự tồn tại
   const names = await customerMap(c.orgId, [pre.customerId, p.value.customerId]);
   if (!names.has(p.value.customerId)) throw new HttpError(400, 'bad-customer', 'Khách hàng không tồn tại hoặc đã bị xóa.');
+  if (p.value.customerId !== pre.customerId) await assertCustomerAccess(c, p.value.customerId);
   return mutate(c, id, { version }, d => {
     if (d.status !== 'open') throw new HttpError(409, 'closed', 'Cơ hội đã đóng. Hãy mở lại trước khi chỉnh sửa.');
     if (!can.edit(actorOf(c), d)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền sửa cơ hội này.');

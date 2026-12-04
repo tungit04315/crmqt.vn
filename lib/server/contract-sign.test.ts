@@ -44,7 +44,7 @@ beforeEach(async () => {
   fake.data.set('users/salesA', { email: 'nv@b.vn', displayName: 'NV A' });
   P = await import('./party-signature'); await P.putPartySignature(dir, { image: png(true, 80, 40) });
   S.deps.mailer = () => ({ send: async m => { if (mailFail) throw new HttpError(502, 'email-failed', 'EmailJS từ chối'); mails.push(m); return { id: `m${mails.length}` }; } });
-  fake.data.set('customers/c1', { organizationId: 'org1', code: 'KH001', name: 'Công ty A', deletedAt: null });
+  fake.data.set('customers/c1', { organizationId: 'org1', ownerUid: 'salesA', departmentId: 'dA', code: 'KH001', name: 'Công ty A', deletedAt: null });
 });
 
 describe('gửi hợp đồng để ký', () => {

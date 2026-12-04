@@ -16,7 +16,7 @@ export default function CustomersPage() {
   const [q, setQ] = useState(''); const [type, setType] = useState(''); const [status, setStatus] = useState('');
   const [page, setPage] = useState(0); const [sel, setSel] = useState<string[]>([]); const [ver, setVer] = useState(0);
   const [groups, setGroups] = useState<CustomerGroup[]>([]); const [memberOf, setMemberOf] = useState<Record<string, string[]>>({}); const [grp, setGrp] = useState('');
-  useEffect(() => { if (profile) listCustomers(profile.organizationId).then(setRows).catch(() => setError(true)); }, [profile, ver]);
+  useEffect(() => { if (profile) listCustomers(profile).then(setRows).catch(() => setError(true)); }, [profile, ver]);
   useEffect(() => {
     if (!profile) return; const org = profile.organizationId;
     listGroups(org).then(setGroups).catch(() => {});

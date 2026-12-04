@@ -16,7 +16,7 @@ export default function GroupDetail() {
   const [q, setQ] = useState(''); const [pick, setPick] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(async () => {
     if (!profile) return;
-    try { const org = profile.organizationId; const [gr, cs, ms] = await Promise.all([getGroup(id, org), listCustomers(org), listGroupMembers(id, org)]);
+    try { const org = profile.organizationId; const [gr, cs, ms] = await Promise.all([getGroup(id, org), listCustomers(profile), listGroupMembers(id, org)]);
       setG(gr); setCustomers(cs); setIds(ms.map(m => m.customerId)); } catch { setG(null); }
   }, [id, profile]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu khi mount; load() bất đồng bộ và còn được gọi lại sau khi ghi

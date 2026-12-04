@@ -17,8 +17,8 @@ export default function ActivitiesPage() {
   const [rows, setRows] = useState<Activity[] | null>(null); const [customers, setCustomers] = useState<Customer[]>([]); const [error, setError] = useState(false);
   const [q, setQ] = useState(''); const [type, setType] = useState(''); const [staff, setStaff] = useState(''); const [cust, setCust] = useState(''); const [range, setRange] = useState('');
   const [now, setNow] = useState(() => Date.now()); const [limit, setLimit] = useState(PAGE); const [form, setForm] = useState<{ edit?: Activity } | null>(null);
-  const load = useCallback(() => { if (profile) listActivities(profile.organizationId).then(r => { setRows(r); setNow(Date.now()); }).catch(() => setError(true)); }, [profile]);
-  useEffect(() => { load(); if (profile) listCustomers(profile.organizationId).then(setCustomers).catch(() => {}); }, [load, profile]);
+  const load = useCallback(() => { if (profile) listActivities(profile).then(r => { setRows(r); setNow(Date.now()); }).catch(() => setError(true)); }, [profile]);
+  useEffect(() => { load(); if (profile) listCustomers(profile).then(setCustomers).catch(() => {}); }, [load, profile]);
   const { canEdit, remove } = useActivityActions(load);
   const byId = useMemo(() => new Map(customers.map(c => [c.id, c])), [customers]);
 

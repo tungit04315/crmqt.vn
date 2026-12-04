@@ -31,7 +31,7 @@ function Stepper({ status }: { status: LeadStatus }) {
 export default function LeadDetail() {
   const { id } = useParams<{ id: string }>(); const { profile } = useAuth(); const router = useRouter();
   const [lead, setLead] = useState<Lead | null | undefined>(undefined);
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [dup, setDup] = useState<Customer | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [dup, setDup] = useState<Pick<Customer, 'id' | 'code' | 'name'> | null>(null);
   const load = () => profile && getLead(id, profile.organizationId).then(setLead).catch(() => setLead(null));
   useEffect(() => { load(); }, [id, profile]); // eslint-disable-line react-hooks/exhaustive-deps
   if (lead === undefined) return <p className="text-sm text-slate-500">Đang tải…</p>;

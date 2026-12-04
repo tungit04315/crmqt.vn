@@ -4,6 +4,7 @@ import { FieldPath, FieldValue, Timestamp, type DocumentReference, type Query, t
 import { adminDb } from './firebase-admin';
 import { HttpError } from './errors';
 import type { Ctx } from './auth';
+import { assertCustomerAccess } from './customer-access';
 import {
   BULK_MAX, CARE_ROLES, SLA_TARGETS_MIN, TIME_FIELDS, can, canBeAssignee, canChangeStatus, checkTransition, claimPatch, computeSla, diffTicket, flagsOf, formatTicketCode,
   initialDues, inScope, parseAssign, parseBulk, parseListQuery, parseMessage, parseStatusChange, parseTicketInput, parseTransfer, priorityPatch, reopenPatch, scopeOf, slaBucket,
@@ -54,9 +55,10 @@ async function requireCategory(orgId: string, id: string) {
   if (!d) throw new HttpError(400, 'bad-category', 'Danh mục yêu cầu không tồn tại hoặc đã ngừng sử dụng.');
   return d;
 }
-async function requireCustomer(orgId: string, id: string) {
+async function requireCustomer(c: Ctx, id: string) {
   const d = (await adminDb().doc(`customers/${id}`).get()).data();
-  if (!d || d.organizationId !== orgId || d.deletedAt) throw new HttpError(400, 'bad-customer', 'Khách hàng không tồn tại hoặc đã bị xóa.');
+  if (!d || d.organizationId !== c.orgId || d.deletedAt) throw new HttpError(400, 'bad-customer', 'Khách hàng không tồn tại hoặc đã bị xóa.');
+  await assertCustomerAccess(c, id);
   return { code: (d.code as string) ?? '', name: (d.name as string) ?? '' };
 }
 async function loadContact(orgId: string, customerId: string, id: string | null) {
@@ -205,7 +207,7 @@ export async function createTicket(c: Ctx, raw: unknown) {
   const s = requireScope(c), v = p.value;
   const departmentId = s.kind === 'department' ? s.departmentId : v.departmentId;
   if (!departmentId) throw new HttpError(400, 'invalid', 'Vui lòng chọn phòng ban tiếp nhận.');
-  const [, category, customer] = await Promise.all([requireDepartment(c.orgId, departmentId), requireCategory(c.orgId, v.categoryId), requireCustomer(c.orgId, v.customerId)]);
+  const [, category, customer] = await Promise.all([requireDepartment(c.orgId, departmentId), requireCategory(c.orgId, v.categoryId), requireCustomer(c, v.customerId)]);
   const contact = await loadContact(c.orgId, v.customerId, v.contactId);
   const db = adminDb(), ref = col().doc(`${c.uid.slice(0, 10)}_${requestId}`), counter = db.doc(`counters/${c.orgId}_ticket`);
   const now = Date.now(), dues = initialDues(now, v.priority), at = Timestamp.fromMillis(now);
@@ -253,7 +255,7 @@ export async function updateTicket(c: Ctx, id: string, raw: unknown) {
   const version = body(raw).version; if (typeof version !== 'number') throw new HttpError(400, 'invalid', 'Thiếu số phiên bản.');
   const pre = (await col().doc(id).get()).data() as TicketDoc | undefined; if (!pre || pre.organizationId !== c.orgId) throw notFound();
   const v = p.value;
-  const customer = v.customerId === pre.customerId ? { code: pre.customerCode, name: pre.customerName } : await requireCustomer(c.orgId, v.customerId);
+  const customer = v.customerId === pre.customerId ? { code: pre.customerCode, name: pre.customerName } : await requireCustomer(c, v.customerId);
   const category = v.categoryId === pre.categoryId ? { id: pre.categoryId, name: pre.categoryName } : await requireCategory(c.orgId, v.categoryId);
   const contact = v.contactId === (pre.contactId ?? null) && v.customerId === pre.customerId ? { id: pre.contactId ?? null, name: pre.contactName ?? '', phone: pre.contactPhone ?? '', email: pre.contactEmail ?? '' } : await loadContact(c.orgId, v.customerId, v.contactId);
   return mutate(c, id, { version }, d => {

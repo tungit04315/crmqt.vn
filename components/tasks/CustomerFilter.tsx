@@ -9,7 +9,7 @@ import type { Customer } from '@/types/customer';
 export default function CustomerFilter({ value, label, onChange }: { value: string; label: string; onChange: (id: string, label: string) => void }) {
   const { profile } = useAuth();
   const [rows, setRows] = useState<Customer[] | null>(null), [q, setQ] = useState(''), [open, setOpen] = useState(false), [err, setErr] = useState(false), box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (open && !rows && profile) listCustomers(profile.organizationId).then(setRows).catch(() => setErr(true)); }, [open, rows, profile]);
+  useEffect(() => { if (open && !rows && profile) listCustomers(profile).then(setRows).catch(() => setErr(true)); }, [open, rows, profile]);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); }, esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
