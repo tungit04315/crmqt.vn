@@ -6,6 +6,7 @@ import * as Icons from 'lucide-react';
 import { menu } from '@/lib/dashboard-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { Modal } from '@/components/ui/Modal';
+import NotificationBell from '@/components/calendar/NotificationBell';
 import { Alert, FormFooter } from '@/components/ui/form';
 import type { Role } from '@/types/user';
 import { CARE_ROLES } from '@/lib/care-core';
@@ -168,7 +169,6 @@ const ROLE_LABEL: Record<Role, string> = { super_admin: 'Quản trị viên', di
 export function Header({ onToggle }: { onToggle: () => void }) {
   const { profile, logout } = useAuth(), router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [noti, setNoti] = useState(false);
   const [askLogout, setAskLogout] = useState(false), [loggingOut, setLoggingOut] = useState(false), [logoutErr, setLogoutErr] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const name = profile?.displayName || profile?.email || 'Tài khoản';
@@ -196,13 +196,8 @@ export function Header({ onToggle }: { onToggle: () => void }) {
           className="h-9 w-full rounded-lg bg-slate-100 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-blue-200" />
       </div>
       <div className="ml-auto flex items-center gap-4 text-slate-600">
-        <div className="relative">
-          <button onClick={() => setNoti(!noti)} className="relative"><Icons.Bell size={20} />
-            <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1 text-[10px] text-white">3</span></button>
-          {noti && <div className="absolute right-0 top-8 w-64 rounded-lg border bg-white p-3 text-sm shadow-lg">
-            <b>Thông báo</b><p className="mt-2 text-slate-500">Hợp đồng ABC sắp hết hạn (15/05)</p></div>}
-        </div>
-        <Icons.Calendar size={20} /><Icons.MessageSquare size={20} />
+        <NotificationBell />
+        <Link href="/notifications" aria-label="Lịch" title="Lịch" className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100"><Icons.Calendar size={20} /></Link><Icons.MessageSquare size={20} />
         <div className="relative" ref={menuRef}>
           <button onClick={() => setMenuOpen(!menuOpen)} aria-haspopup="menu" aria-expanded={menuOpen} className="flex items-center gap-2">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">{initials}</span>
