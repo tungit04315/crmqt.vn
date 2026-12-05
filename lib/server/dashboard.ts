@@ -6,7 +6,9 @@ import { departmentNames, loadContracts, loadCare, loadCustomers, loadOpps, load
 import { buildCare, buildContracts, buildCustomers, buildOpportunities, buildReceivables, buildSales, buildTasks } from '../reports/build';
 import { applyFilters, parseQuery } from '../reports/query';
 import { reportsForRole, type ReportKey } from '../reports/registry';
-import { buildAlerts, buildFeed, buildStats, buildUpcoming, mergeRevenue, ranked, taskSummary } from '../dashboard-build';
+import { buildAlerts, buildFeed, buildStats, buildUpcoming, colorStages, mergeRevenue, ranked, taskSummary } from '../dashboard-build';
+import { getConfig } from './sales-config';
+import { DEFAULT_CONFIG } from '../pipeline-core';
 
 export async function dashboard(c: Ctx, sp: URLSearchParams, nowMs = Date.now()) {
   const p = parseQuery(sp, nowMs); if (!p.ok) throw new HttpError(400, 'invalid', p.error);
@@ -17,6 +19,7 @@ export async function dashboard(c: Ctx, sp: URLSearchParams, nowMs = Date.now())
   // Mỗi nguồn dữ liệu chỉ tải một lần; một nguồn lỗi không làm hỏng cả trang.
   const load = async <T,>(key: ReportKey, fn: (c: Ctx) => Promise<Loaded<T>>): Promise<Loaded<T> | null> => {
     if (!allowed.has(key)) return null;
+    if (typeof fn !== 'function') throw new HttpError(500, 'internal', `Thiếu hàm tải dữ liệu "${key}" — hãy chép đè lib/server/reports.ts từ bản vá mới nhất.`);
     if (!memo.has(fn)) memo.set(fn, fn(c).catch(() => { failed.push(key); return null; }) as Promise<Loaded<never> | null>);
     const l = (await memo.get(fn)) as Loaded<T> | null;
     if (l) for (const i of l.items) if (i.departmentId) depIds.add(i.departmentId); // danh sách phòng ban lấy TRƯỚC khi lọc để bộ lọc không tự co lại
@@ -33,13 +36,14 @@ export async function dashboard(c: Ctx, sp: URLSearchParams, nowMs = Date.now())
   const chart = (r: { charts: { key: string; data: { name: string; value: number }[] }[] } | undefined, k: string) => r?.charts.find(x => x.key === k)?.data;
   // Phòng ban để lọc: lấy từ mọi nguồn đã tải (không dùng "chi nhánh" — hệ thống chưa có dữ liệu chi nhánh).
   const departments = await departmentNames(c.orgId, [...depIds]);
+  const stages = opp ? await getConfig(c.orgId).then(x => x.stages, () => DEFAULT_CONFIG.stages) : DEFAULT_CONFIG.stages;
   return {
     range: p.range, prev: p.prev, query: p.q, generatedAt: new Date(nowMs).toISOString(),
     stats: buildStats(res),
     revenue: mergeRevenue(res.sales, res.receivables),
     services: ranked(chart(res.sales, 'type'), 6),
     tasks: taskSummary(res.tasks),
-    pipeline: chart(res.opportunities, 'stage') ?? null,
+    pipeline: colorStages(chart(res.opportunities, 'stage'), stages),
     topEmployees: ranked(chart(res.sales, 'owner'), 5),
     topCustomers: ranked(chart(res.sales, 'cus'), 5),
     feed: buildFeed({ range: p.range, customers: rows(cus), contracts: rows(con), recv: rows(rec), tasks: rows(tsk) }),

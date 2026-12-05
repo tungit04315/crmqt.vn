@@ -10,7 +10,7 @@ import type { PeriodKey } from '@/lib/reports/period';
 
 interface Data {
   range: { from: string; to: string }; generatedAt: string; stats: DashStat[]; revenue: RevenuePoint[] | null; services: Ranked[] | null;
-  tasks: { slices: Slice[]; total: number; completionPct: number | null } | null; pipeline: { name: string; value: number }[] | null;
+  tasks: { slices: Slice[]; total: number; completionPct: number | null } | null; pipeline: { name: string; value: number; color: string }[] | null;
   topEmployees: Ranked[] | null; topCustomers: Ranked[] | null; feed: FeedItem[]; alerts: DashAlert[]; upcoming: Upcoming[] | null;
   partial: boolean; failed: string[]; options: { departments: { id: string; name: string }[] }; can: { any: boolean };
 }

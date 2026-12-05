@@ -10,6 +10,9 @@
   "jwks-rsa": "3.1.0"
 },
   "scripts": {
+    "gen:routes": "node scripts/gen-routes.mjs",
+    "predev": "node scripts/gen-routes.mjs",
+    "prebuild": "node scripts/gen-routes.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

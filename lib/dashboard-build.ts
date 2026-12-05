@@ -3,6 +3,7 @@
 import type { Card, Chart, ReportResult } from './reports/types';
 import type { ContractIn, CustomerIn, OppIn, RecvIn, TaskIn } from './reports/build';
 import { dateOf, inRange, type Range } from './reports/period';
+import type { Stage } from './pipeline-core';
 
 export interface DashStat { key: string; label: string; value: number | null; format: 'int' | 'vnd' | 'pct'; growth: number | null; href: string; basis: 'period' | 'snapshot'; def: string }
 export interface RevenuePoint { name: string; signed: number; collected: number }
@@ -81,3 +82,12 @@ export function buildUpcoming(tasks: { row: TaskIn }[], nowMs: number, n = 6): U
 }
 
 export type { OppIn };
+
+export const STAGE_FALLBACK_COLOR = '#94a3b8';
+/** Gắn màu của giai đoạn (đúng màu thanh trên trang Pipeline) và xếp theo thứ tự giai đoạn; giai đoạn không còn trong cấu hình xếp cuối, màu xám. */
+export function colorStages(data: { name: string; value: number }[] | undefined, stages: Pick<Stage, 'name' | 'color'>[]): { name: string; value: number; color: string }[] | null {
+  if (!data) return null;
+  const idx = new Map(stages.map((s, i) => [s.name, i] as const));
+  return data.map(d => ({ ...d, color: stages.find(s => s.name === d.name)?.color ?? STAGE_FALLBACK_COLOR }))
+    .sort((a, b) => (idx.get(a.name) ?? 999) - (idx.get(b.name) ?? 999));
+}

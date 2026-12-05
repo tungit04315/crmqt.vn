@@ -73,13 +73,13 @@ export function RankList({ title, rows, href, valueLabel }: { title: string; row
       <div className="ml-8 mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-500" style={{ width: `${Math.min(100, r.share)}%` }} /></div></li>))}</ol>)}</Card>);
 }
 
-export function Pipeline({ data }: { data: { name: string; value: number }[] | null }) {
+export function Pipeline({ data }: { data: { name: string; value: number; color: string }[] | null }) {
   const any = data?.some(d => d.value > 0);
   return (<Card title="Pipeline theo giai đoạn" right={<More href="/reports/opportunities" />}>{!data ? <NoAccess /> : !any ? <Empty>Chưa có cơ hội đang mở.</Empty> : (
     <div style={{ height: Math.max(160, data.length * 34) }}><ResponsiveContainer><BarChart data={data} layout="vertical" margin={{ left: 0, right: 12 }}>
       <XAxis type="number" hide /><YAxis type="category" dataKey="name" width={92} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
       <Tooltip formatter={v => [money(Number(v)), 'Giá trị đang mở']} cursor={{ fill: '#f1f5f9' }} contentStyle={tip} />
-      <Bar dataKey="value" fill="#2563eb" radius={[0, 4, 4, 0]} barSize={16} /></BarChart></ResponsiveContainer></div>)}</Card>);
+      <Bar dataKey="value" fill="#2563eb" radius={[0, 4, 4, 0]} barSize={16}>{data.map(d => <Cell key={d.name} fill={d.color} />)}</Bar></BarChart></ResponsiveContainer></div>)}</Card>);
 }
 
 const FEED_ICON = { customer: UserPlus, contract: FileSignature, payment: HandCoins, task: CheckCircle2 } as const;

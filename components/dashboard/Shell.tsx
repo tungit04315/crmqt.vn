@@ -13,7 +13,6 @@ import { CARE_ROLES } from '@/lib/care-core';
 import { TASK_MANAGER_ROLES } from '@/lib/task-core';
 import { WRITE_ROLES } from '@/lib/opportunity-core';
 import { CONTRACT_VIEW_ROLES, CONTRACT_WRITE_ROLES } from '@/lib/contract-core';
-import { REPORTS, reportsForRole } from '@/lib/reports/registry';
 import { RECV_VIEW_ROLES } from '@/lib/receivable-core';
 
 export const Ic = ({ n, ...p }: { n: string } & Icons.LucideProps) => {
@@ -90,8 +89,6 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
       { label: 'Yêu cầu điều chỉnh', href: '/contracts/adjustments' },
       { label: 'Quản lý thanh lý', href: '/contracts/liquidations' },
       { label: 'Lịch sử gia hạn', href: '/contracts/renewal-history' }] }
-  : label === 'Báo cáo & Phân tích'
-  ? { label, icon, href, children: [{ label: 'Trung tâm báo cáo', href: '/reports' }, ...REPORTS.map(r => ({ label: r.title, href: `/reports/${r.key}` }))] }
   : label === 'Cài đặt & Phân quyền'
   ? { label, icon, href, children: [{ label: 'Thông tin doanh nghiệp', href: '/settings/company' }, { label: 'Tài khoản & Phân quyền', href: '/settings/users' }, { label: 'Phòng ban', href: '/settings/departments' }] }
   : { label, icon, href });
@@ -114,8 +111,6 @@ export function Sidebar({ collapsed, open, onClose }: { collapsed: boolean; open
     .map(i => (i.label === 'Hợp đồng' ? { ...i, children: i.children?.filter(c => c.href !== '/contracts/new' || (!!profile && CONTRACT_WRITE_ROLES.includes(profile.role))) } : i))
     // Thu chi & Công nợ: chỉ vai có quyền xem công nợ (khớp máy chủ)
     .filter(i => i.label !== 'Thu chi & Công nợ' || (!!profile && RECV_VIEW_ROLES.includes(profile.role)))
-    // Báo cáo: chỉ liệt kê báo cáo mà vai trò được xem (máy chủ vẫn kiểm tra lại ở mọi API)
-    .map(i => (i.label === 'Báo cáo & Phân tích' ? { ...i, children: i.children?.filter(c => c.href === '/reports' || (!!profile && reportsForRole(profile.role).some(r => c.href === `/reports/${r.key}`))) } : i))
     .map(i => (i.label === 'Cài đặt & Phân quyền' && !salesRole ? { ...i, children: undefined } : i))
     // Công việc: "đã xóa" dành cho quản lý trở lên, "cấu hình" chỉ Super Admin (máy chủ vẫn kiểm tra lại ở mọi API)
     .map(i => (i.label === 'Công việc' ? { ...i, children: i.children?.filter(c => (c.href !== '/tasks/trash' || (!!profile && TASK_MANAGER_ROLES.includes(profile.role))) && (c.href !== '/tasks/settings' || profile?.role === 'super_admin')) } : i));

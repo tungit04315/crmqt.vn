@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { NotifyHost } from '@/components/ui/notify';
+import ComingSoonGuard from '@/components/ui/ComingSoonGuard';
 
 export const metadata: Metadata = {
   title: 'CRM Enterprise Solutions',
@@ -14,6 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AuthProvider>{children}</AuthProvider>
         <NotifyHost />
+        <ComingSoonGuard />
       </body>
     </html>
   );
