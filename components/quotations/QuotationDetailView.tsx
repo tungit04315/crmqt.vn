@@ -3,7 +3,7 @@ import { confirmDialog, confirmDelete, notify } from '@/components/ui/notify';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, Building2, CalendarDays, FileDown, Loader2, Target, User, UserRound } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Building2, CalendarDays, Eye, FileDown, Loader2, Target, User, UserRound } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { formatDate, formatVnd } from '@/lib/opportunity-core';
 import { vndToWords, type Action } from '@/lib/quotation-core';
@@ -14,11 +14,12 @@ import { Field, Section } from '@/components/ui/Info';
 import HistoryTimeline from '@/components/opportunities/HistoryTimeline';
 import { Modal } from '@/components/opportunities/ui';
 import { QStatusBadge } from '@/components/quotations/ui';
+import PdfPreviewModal from '@/components/quotations/PdfPreviewModal';
 
 export default function QuotationDetailView() {
   const { id } = useParams<{ id: string }>(); const router = useRouter(); const { profile } = useAuth();
   const [d, setD] = useState<QuotationDetail | null>(null); const [err, setErr] = useState<string | null>(null); const [fatal, setFatal] = useState(false);
-  const [pdfBusy, setPdfBusy] = useState(false); const [busy, setBusy] = useState(false); const [reopen, setReopen] = useState(false); const [note, setNote] = useState('');
+  const [pdfBusy, setPdfBusy] = useState(false); const [preview, setPreview] = useState(false); const [busy, setBusy] = useState(false); const [reopen, setReopen] = useState(false); const [note, setNote] = useState('');
   const load = useCallback(() => api<QuotationDetail>(`/api/quotations/${id}`).then(r => { setD(r); setErr(null); }).catch(e => { setFatal(true); setErr(e instanceof ApiError ? e.message : 'Không tải được báo giá.'); }), [id]);
   useEffect(() => { load(); }, [load]);
   if (fatal) return <div className="space-y-2"><p className="text-sm text-red-500">{err}</p><Link href="/quotations" className="text-sm text-blue-600">← Danh sách báo giá</Link></div>;
@@ -70,6 +71,7 @@ export default function QuotationDetailView() {
         <div><div className="text-xs text-slate-500">Ghi chú</div><p className="whitespace-pre-wrap">{q.notes || <span className="text-slate-400">Không có</span>}</p></div></div></Section>
       <Section title="Lịch sử thay đổi"><HistoryTimeline items={d.history} kind="quotation" /></Section></div>
       <div className="space-y-4"><Section title="Thao tác"><div className="space-y-2">
+        <button onClick={() => setPreview(true)} className={`${btn} border border-blue-200 text-blue-700 hover:bg-blue-50`}><Eye size={16} />Xem trước PDF</button>
         <button onClick={pdf} disabled={pdfBusy} className={`${btn} bg-blue-600 text-white hover:bg-blue-700`}>{pdfBusy ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={16} />}Xuất PDF</button>
         {can.send && <button onClick={() => act('send', `Gửi báo giá ${q.code} cho khách hàng? Sau khi gửi sẽ không sửa được nội dung.`)} disabled={busy} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}>Gửi khách hàng</button>}
         {can.edit && <Link href={`/quotations/${id}/edit`} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Chỉnh sửa</Link>}
@@ -79,7 +81,8 @@ export default function QuotationDetailView() {
         {can.reopen && <button onClick={() => { setNote(''); setReopen(true); }} disabled={busy} className={`${btn} border border-amber-200 text-amber-700 hover:bg-amber-50`}>Mở lại bản nháp</button>}
         {can.cancel && <button onClick={() => act('cancel', `Hủy báo giá ${q.code}?`)} disabled={busy} className={`${btn} text-slate-600 hover:bg-slate-50`}>Hủy báo giá</button>}
         {can.remove && <button onClick={remove} className={`${btn} text-red-600 hover:bg-red-50`}>Xóa báo giá</button>}
-        {q.status === 'draft' && <p className="pt-1 text-[11px] text-slate-400">Bản nháp có watermark “BẢN NHÁP” trên PDF. Gửi khách hàng để phát hành chính thức.</p>}</div></Section></div></div>
+        {q.status === 'draft' && <p className="pt-1 text-[11px] text-slate-400">Báo giá đang là bản nháp, chưa phát hành chính thức. Hãy “Gửi khách hàng” trước khi gửi file PDF cho khách.</p>}</div></Section></div></div>
+    {preview && <PdfPreviewModal detail={d} onClose={() => setPreview(false)} />}
     {reopen && <Modal title="Mở lại bản nháp" onClose={() => setReopen(false)}><div className="space-y-3"><p className="text-sm text-slate-600">Báo giá sẽ trở về bản nháp để chỉnh sửa. Cần ghi chú lý do.</p>
       <textarea autoFocus value={note} onChange={e => setNote(e.target.value)} className="min-h-[80px] w-full rounded-md border border-slate-200 p-3 text-sm" placeholder="Lý do mở lại *" />
       <div className="flex justify-end gap-2"><button onClick={() => setReopen(false)} className="h-10 rounded-md border px-4 text-sm">Hủy</button><button disabled={!note.trim() || busy} onClick={() => act('reopen', undefined, note.trim())} className="h-10 rounded-md bg-amber-600 px-5 text-sm text-white disabled:opacity-50">Xác nhận</button></div></div></Modal>}</div>);
