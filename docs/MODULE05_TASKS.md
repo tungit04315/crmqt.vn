@@ -48,7 +48,7 @@ Luồng: `GET /api/tasks/reminders/due` → gom **mỗi người một thư** �
 `GET /api/tasks/reminders/due` · `POST /api/tasks/reminders/ack` (header `Authorization: Bearer <TASK_REMINDER_SECRET>`).
 
 ## 6. Giao diện
-`/tasks` (tất cả) · `/tasks/mine` · `/tasks/assigned` · `/tasks/overdue` · `/tasks/done` · `/tasks/create` · `/tasks/{id}` · `/tasks/trash` (quản lý) · `/tasks/settings` (Super Admin).
+`/tasks` (tất cả) · `/tasks/mine` · `/tasks/assigned` · `/tasks/overdue` · `/tasks/done` · `/tasks/create` · `/tasks/{id}` · `/tasks/trash` (quản lý) · `/settings/tasks` (Super Admin).
 
 ## 7. Kiểm thử
 `npm test`: 230 test đạt (gồm 30 test logic thuần, 34 test nghiệp vụ server, 4 test khóa Apps Script). `tsc` sạch; `eslint` không thêm lỗi; `next build` thành công (với biến `NEXT_PUBLIC_FIREBASE_*`).
@@ -61,3 +61,6 @@ Luồng: `GET /api/tasks/reminders/due` → gom **mỗi người một thư** �
 - Danh sách hiển thị mã phòng ban (chưa có bảng tên phòng ban dùng chung cho Công việc).
 - Danh sách quét tối đa 500 bản ghi mỗi lần tìm (nút "Tìm tiếp trong dữ liệu cũ hơn" khi chạm trần), giống Care.
 - Chọn khách hàng tải danh sách khách hàng về trình duyệt (mẫu sẵn có của `CustomerPicker`).
+
+## Điều hướng (fix37)
+Menu "Công việc" là mục đơn; các góc nhìn chuyển bằng thanh tab ngay trên danh sách (Tất cả · Của tôi · Được giao · Quá hạn · Hoàn thành · Đã xóa — tab "Đã xóa" chỉ hiện với người có quyền). Đường dẫn cũ `/tasks/mine`… vẫn dùng được. "Cấu hình công việc" chuyển sang **Cài đặt → Cấu hình công việc** (`/settings/tasks`, chỉ Quản trị viên); `/tasks/settings` tự chuyển hướng.

@@ -19,6 +19,10 @@ const TITLE: Record<TaskView, [string, string]> = {
   trash: ['Công việc đã xóa', 'Công việc đã xóa mềm. Mở chi tiết để khôi phục.'],
 };
 const Card = ({ label, v, c }: { label: string; v: number | undefined; c?: string }) => <div className="rounded-xl border border-slate-200 bg-white p-3"><div className="text-xs text-slate-500">{label}</div><div className={`text-2xl font-bold ${c ?? 'text-slate-900'}`}>{v ?? '—'}</div></div>;
+const TABS: { view: TaskView; href: string; label: string }[] = [
+  { view: 'all', href: '/tasks', label: 'Tất cả' }, { view: 'mine', href: '/tasks/mine', label: 'Của tôi' }, { view: 'assigned', href: '/tasks/assigned', label: 'Được giao' },
+  { view: 'overdue', href: '/tasks/overdue', label: 'Quá hạn' }, { view: 'done', href: '/tasks/done', label: 'Hoàn thành' }, { view: 'trash', href: '/tasks/trash', label: 'Đã xóa' },
+];
 const PAGE = 20;
 const EMPTY = { q: '', status: '', priority: '', ownerUid: '', customerId: '', type: '', from: '', to: '' };
 type F = typeof EMPTY;
@@ -29,6 +33,7 @@ export default function TaskList({ view }: { view: TaskView }) {
   const [f, setF] = useState<F>(EMPTY); const [qInput, setQInput] = useState(''); const [cusLabel, setCusLabel] = useState(''); const [tick, setTick] = useState(0);
   const [page, setPage] = useState<Page | null>(null); const [fail, setFail] = useState<{ sig: string; message: string } | null>(null); const [stats, setStats] = useState<TaskStats | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set()); const [bulk, setBulk] = useState<'assign' | 'priority' | 'status' | null>(null);
+  const [lateAll, setLateAll] = useState<number | null>(null);
   const [moreBusy, setMoreBusy] = useState(false); const [exporting, setExporting] = useState(false);
 
   const qs = useMemo(() => { const sp = new URLSearchParams({ view, limit: String(PAGE) }); (Object.entries(f) as [string, string][]).forEach(([k, v]) => v && sp.set(k, v)); return sp.toString(); }, [view, f]);
@@ -46,6 +51,12 @@ export default function TaskList({ view }: { view: TaskView }) {
     return () => { off = true; };
   }, [view, tick]);
 
+  useEffect(() => { // số việc quá hạn của cả phạm vi, hiện trên tab "Quá hạn" (ở tab "Tất cả" dùng luôn số liệu đã tải)
+    if (view === 'all') return; let off = false;
+    api<TaskStats>('/api/tasks/stats?view=all').then(s => { if (!off) setLateAll(s.overdue); }).catch(() => { if (!off) setLateAll(null); });
+    return () => { off = true; };
+  }, [view, tick]);
+  const late = view === 'all' ? stats?.overdue ?? null : lateAll;
   const loading = !fail && (!page || page.sig !== sig), err = fail && fail.sig === sig ? fail.message : null;
   const rows = page && page.sig === sig ? page.items : [], active = (Object.values(f) as string[]).some(Boolean);
   const set = (p: Partial<F>) => setF(x => ({ ...x, ...p }));
@@ -67,6 +78,9 @@ export default function TaskList({ view }: { view: TaskView }) {
         <Link href="/tasks/create" className="flex h-9 items-center gap-1 rounded-lg bg-blue-600 px-3 text-sm font-medium text-white"><Plus size={14} />Tạo công việc</Link>
       </div>
     </div>
+    <nav aria-label="Góc nhìn công việc" className="-mb-1 flex gap-1 overflow-x-auto border-b border-slate-200">{TABS.filter(t => t.view !== 'trash' || meta?.can.trash || view === 'trash').map(t => { const on = t.view === view; return (
+      <Link key={t.view} href={t.href} aria-current={on ? 'page' : undefined} className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${on ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t.label}
+        {t.view === 'overdue' && !!late && <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-semibold leading-[18px] text-white">{stats?.overdueCapped && view === 'all' ? '500+' : late}</span>}</Link>); })}</nav>
     {view !== 'trash' && <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
       <Card label="Tổng công việc" v={stats?.total} /><Card label="Chưa bắt đầu" v={stats?.todo} /><Card label="Đang thực hiện" v={stats?.doing} c="text-blue-600" />
       <Card label="Chờ xử lý" v={stats?.waiting} c="text-amber-600" /><Card label="Đã hoàn thành" v={stats?.done} c="text-emerald-600" /><Card label={stats?.overdueCapped ? 'Quá hạn (500+)' : 'Quá hạn'} v={stats?.overdue} c="text-red-600" /></div>}

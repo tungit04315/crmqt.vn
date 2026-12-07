@@ -1,4 +1,4 @@
-import TaskConfigEditor from '@/components/tasks/TaskConfigEditor';
+import { redirect } from 'next/navigation';
 
-export const instant = false;
-export default function Page() { return <TaskConfigEditor />; }
+// Cấu hình công việc đã chuyển vào Cài đặt; giữ đường dẫn cũ để liên kết đã lưu vẫn dùng được.
+export default function Page() { redirect('/settings/tasks'); }

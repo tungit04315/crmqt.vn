@@ -10,7 +10,6 @@ import NotificationBell from '@/components/calendar/NotificationBell';
 import { Alert, FormFooter } from '@/components/ui/form';
 import type { Role } from '@/types/user';
 import { CARE_ROLES } from '@/lib/care-core';
-import { TASK_MANAGER_ROLES } from '@/lib/task-core';
 import { WRITE_ROLES } from '@/lib/opportunity-core';
 import { CONTRACT_VIEW_ROLES, CONTRACT_WRITE_ROLES } from '@/lib/contract-core';
 import { RECV_VIEW_ROLES } from '@/lib/receivable-core';
@@ -36,16 +35,6 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
       { label: 'Cơ hội thất bại', href: '/opportunities/lost' },
       { label: 'Dự báo & phân tích', href: '/opportunities/forecast' },
       { label: 'Cấu hình giai đoạn', href: '/opportunities/stages' }] }
-  : label === 'Công việc'
-  ? { label, icon, href, children: [
-      { label: 'Tất cả công việc', href: '/tasks' },
-      { label: 'Công việc của tôi', href: '/tasks/mine' },
-      { label: 'Công việc được giao', href: '/tasks/assigned' },
-      { label: 'Tạo công việc', href: '/tasks/create' },
-      { label: 'Công việc quá hạn', href: '/tasks/overdue' },
-      { label: 'Công việc hoàn thành', href: '/tasks/done' },
-      { label: 'Công việc đã xóa', href: '/tasks/trash' },
-      { label: 'Cấu hình công việc', href: '/tasks/settings' }] }
   : label === 'Sản phẩm & Dịch vụ'
   ? { label, icon, href, children: [
       { label: 'Tất cả sản phẩm & dịch vụ', href: '/products' },
@@ -78,8 +67,8 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
       { label: 'Yêu cầu điều chỉnh', href: '/contracts/adjustments' },
       { label: 'Quản lý thanh lý', href: '/contracts/liquidations' },
       { label: 'Lịch sử gia hạn', href: '/contracts/renewal-history' }] }
-  : label === 'Cài đặt & Phân quyền'
-  ? { label, icon, href, children: [{ label: 'Thông tin doanh nghiệp', href: '/settings/company' }, { label: 'Tài khoản & Phân quyền', href: '/settings/users' }, { label: 'Phòng ban', href: '/settings/departments' }] }
+  : label === 'Cài đặt'
+  ? { label, icon, href, children: [{ label: 'Thông tin doanh nghiệp', href: '/settings/company' }, { label: 'Tài khoản & Phân quyền', href: '/settings/users' }, { label: 'Phòng ban', href: '/settings/departments' }, { label: 'Cấu hình công việc', href: '/settings/tasks' }] }
   : { label, icon, href });
 
 // Khớp theo đường dẫn; mục con có đường dẫn dài hơn sẽ được ưu tiên
@@ -100,9 +89,9 @@ export function Sidebar({ collapsed, open, onClose }: { collapsed: boolean; open
     .map(i => (i.label === 'Hợp đồng' ? { ...i, children: i.children?.filter(c => c.href !== '/contracts/new' || (!!profile && CONTRACT_WRITE_ROLES.includes(profile.role))) } : i))
     // Thu chi & Công nợ: chỉ vai có quyền xem công nợ (khớp máy chủ)
     .filter(i => i.label !== 'Thu chi & Công nợ' || (!!profile && RECV_VIEW_ROLES.includes(profile.role)))
-    .map(i => (i.label === 'Cài đặt & Phân quyền' && !salesRole ? { ...i, children: undefined } : i))
-    // Công việc: "đã xóa" dành cho quản lý trở lên, "cấu hình" chỉ Super Admin (máy chủ vẫn kiểm tra lại ở mọi API)
-    .map(i => (i.label === 'Công việc' ? { ...i, children: i.children?.filter(c => (c.href !== '/tasks/trash' || (!!profile && TASK_MANAGER_ROLES.includes(profile.role))) && (c.href !== '/tasks/settings' || profile?.role === 'super_admin')) } : i));
+    .map(i => (i.label === 'Cài đặt' && !salesRole ? { ...i, children: undefined } : i))
+    // "Cấu hình công việc" chỉ Quản trị viên (máy chủ vẫn kiểm tra lại ở mọi API)
+    .map(i => (i.label === 'Cài đặt' ? { ...i, children: i.children?.filter(c => c.href !== '/settings/tasks' || profile?.role === 'super_admin') } : i))
   const kids = (i: Item) => i.children?.map(c => c.href) ?? [];
   const childActive = (i: Item) => !!i.children?.some(c => hit(path, c.href, kids(i)));
 

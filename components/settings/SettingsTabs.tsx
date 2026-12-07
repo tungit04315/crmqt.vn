@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, Network, Users } from 'lucide-react';
+import { Building2, ListChecks, Network, Users } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import { focusRing } from '@/components/ui/kit';
 
-const TABS = [{ href: '/settings/company', label: 'Doanh nghiệp', icon: Building2 }, { href: '/settings/users', label: 'Tài khoản & Phân quyền', icon: Users }, { href: '/settings/departments', label: 'Phòng ban', icon: Network }];
+const TABS = [{ href: '/settings/company', label: 'Doanh nghiệp', icon: Building2 }, { href: '/settings/users', label: 'Tài khoản & Phân quyền', icon: Users }, { href: '/settings/departments', label: 'Phòng ban', icon: Network }, { href: '/settings/tasks', label: 'Cấu hình công việc', icon: ListChecks, admin: true }];
 export default function SettingsTabs() {
-  const path = usePathname();
-  return (<nav aria-label="Cài đặt" className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200">{TABS.map(t => { const on = path.startsWith(t.href), I = t.icon; return (
+  const path = usePathname(), { profile } = useAuth();
+  return (<nav aria-label="Cài đặt" className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200">{TABS.filter(t => !('admin' in t) || profile?.role === 'super_admin').map(t => { const on = path.startsWith(t.href), I = t.icon; return (
     <Link key={t.href} href={t.href} aria-current={on ? 'page' : undefined} className={`-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium ${focusRing} ${on ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}><I size={16} />{t.label}</Link>); })}</nav>);
 }
