@@ -78,8 +78,8 @@ export default function TaskList({ view }: { view: TaskView }) {
         <Link href="/tasks/create" className="flex h-9 items-center gap-1 rounded-lg bg-blue-600 px-3 text-sm font-medium text-white"><Plus size={14} />Tạo công việc</Link>
       </div>
     </div>
-    <nav aria-label="Góc nhìn công việc" className="-mb-1 flex gap-1 overflow-x-auto border-b border-slate-200">{TABS.filter(t => t.view !== 'trash' || meta?.can.trash || view === 'trash').map(t => { const on = t.view === view; return (
-      <Link key={t.view} href={t.href} aria-current={on ? 'page' : undefined} className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${on ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t.label}
+    <nav aria-label="Góc nhìn công việc" className="flex gap-1 overflow-x-auto px-1 shadow-[inset_0_-1px_0_#e2e8f0] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{TABS.filter(t => t.view !== 'trash' || meta?.can.trash || view === 'trash').map(t => { const on = t.view === view; return (
+      <Link key={t.view} href={t.href} aria-current={on ? 'page' : undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium transition-colors ${on ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t.label}
         {t.view === 'overdue' && !!late && <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-semibold leading-[18px] text-white">{stats?.overdueCapped && view === 'all' ? '500+' : late}</span>}</Link>); })}</nav>
     {view !== 'trash' && <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
       <Card label="Tổng công việc" v={stats?.total} /><Card label="Chưa bắt đầu" v={stats?.todo} /><Card label="Đang thực hiện" v={stats?.doing} c="text-blue-600" />
