@@ -101,51 +101,53 @@ export function layoutDay(events: CalEvent[], day: string, minMin = 30): Placed[
 export type NotifLevel = 'danger' | 'warning' | 'info';
 export interface NotifCandidate { key: string; kind: string; level: NotifLevel; title: string; body: string; href: string | null; at: string }
 export interface NotifSources {
-  uid: string; nowMs: number;
-  tasks?: { id: string; title: string; customerName: string; deadlineAt: string | null; statusGroup: string; ownerUid: string }[];
-  contracts?: { id: string; code: string; title: string; customerName: string; endDate: string | null; effectiveStatus: string; ownerUid: string }[];
-  debts?: { id: string; contractCode: string; label: string; customerName: string; amount: number; paidAmount: number; dueDate: string | null; ownerUid: string }[];
-  quotes?: { id: string; code: string; title: string; customerName: string; validUntil: string; effectiveStatus: string; ownerUid: string }[];
-  opps?: { id: string; code: string; title: string; customerName: string; expectedCloseDate: string | null; status: string; ownerUid: string }[];
-  tickets?: { id: string; code: string; title: string; customerName: string; resolveDueAt: string | null; status: string; ownerUid: string }[];
+  uid: string; nowMs: number; oversight?: boolean;
+  tasks?: { id: string; title: string; customerName: string; deadlineAt: string | null; statusGroup: string; ownerUid: string; ownerName?: string }[];
+  contracts?: { id: string; code: string; title: string; customerName: string; endDate: string | null; effectiveStatus: string; ownerUid: string; ownerName?: string }[];
+  debts?: { id: string; contractCode: string; label: string; customerName: string; amount: number; paidAmount: number; dueDate: string | null; ownerUid: string; ownerName?: string }[];
+  quotes?: { id: string; code: string; title: string; customerName: string; validUntil: string; effectiveStatus: string; ownerUid: string; ownerName?: string }[];
+  opps?: { id: string; code: string; title: string; customerName: string; expectedCloseDate: string | null; status: string; ownerUid: string; ownerName?: string }[];
+  tickets?: { id: string; code: string; title: string; customerName: string; resolveDueAt: string | null; status: string; ownerUid: string; ownerName?: string }[];
   events?: { id: string; title: string; startIso: string; allDay: boolean; startDate: string; ownerUid: string; ownerName: string; attendeeUids: string[]; createdAtMs: number }[];
 }
 const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
 export function buildNotifications(s: NotifSources): NotifCandidate[] {
   const out: NotifCandidate[] = [], today = vnDate(s.nowMs), HOUR = 3600_000;
-  const mine = <T extends { ownerUid: string }>(a: T[] | undefined) => (a ?? []).filter(x => x.ownerUid === s.uid);
+  // Người quản lý (oversight): ngoài việc của mình, còn nhận cảnh báo KHẨN (quá hạn) của nhân viên trong phạm vi được xem, kèm tên người phụ trách.
+  const mine = <T extends { ownerUid: string }>(a: T[] | undefined) => (a ?? []).filter(x => x.ownerUid === s.uid || !!s.oversight);
+  const emit = (x: { ownerUid: string; ownerName?: string }, c: NotifCandidate) => { if (x.ownerUid === s.uid) out.push(c); else if (c.level === 'danger') out.push({ ...c, body: `${x.ownerName || 'Nhân viên khác'}: ${c.body}` }); };
   for (const t of mine(s.tasks)) {
     if (!t.deadlineAt || t.statusGroup === 'done' || t.statusGroup === 'cancelled') continue;
     const dl = Date.parse(t.deadlineAt), href = `/tasks/${t.id}`;
-    if (dl < s.nowMs) { const days = diffDays(today, vnDate(dl)); out.push({ key: `task-overdue:${t.id}`, kind: 'task', level: 'danger', title: 'Công việc quá hạn', body: `${t.title} — ${days > 0 ? `quá hạn ${days} ngày` : 'vừa quá hạn'}`, href, at: t.deadlineAt }); }
-    else if (dl - s.nowMs <= 24 * HOUR) out.push({ key: `task-soon:${t.id}`, kind: 'task', level: 'warning', title: 'Công việc sắp đến hạn', body: `${t.title} — hạn ${vnTime(t.deadlineAt)} ${vnDate(dl) === today ? 'hôm nay' : 'ngày mai'}`, href, at: t.deadlineAt });
+    if (dl < s.nowMs) { const days = diffDays(today, vnDate(dl)); emit(t, { key: `task-overdue:${t.id}`, kind: 'task', level: 'danger', title: 'Công việc quá hạn', body: `${t.title} — ${days > 0 ? `quá hạn ${days} ngày` : 'vừa quá hạn'}`, href, at: t.deadlineAt }); }
+    else if (dl - s.nowMs <= 24 * HOUR) emit(t, { key: `task-soon:${t.id}`, kind: 'task', level: 'warning', title: 'Công việc sắp đến hạn', body: `${t.title} — hạn ${vnTime(t.deadlineAt)} ${vnDate(dl) === today ? 'hôm nay' : 'ngày mai'}`, href, at: t.deadlineAt });
   }
   for (const k of mine(s.contracts)) {
     if (!k.endDate || k.effectiveStatus === 'ended' || k.effectiveStatus === 'cancelled' || k.effectiveStatus === 'draft') continue;
     const left = diffDays(k.endDate, today); if (left < 0 || left > 30) continue;
     const band = left <= 7 ? 7 : 30;
-    out.push({ key: `contract-exp:${k.id}:${band}`, kind: 'contract', level: band === 7 ? 'danger' : 'warning', title: 'Hợp đồng sắp hết hạn', body: `${k.code} · ${k.customerName} — còn ${left} ngày (${fmtVn(k.endDate)})`, href: `/contracts/${k.id}`, at: `${k.endDate}T00:00:00.000Z` });
+    emit(k, { key: `contract-exp:${k.id}:${band}`, kind: 'contract', level: band === 7 ? 'danger' : 'warning', title: 'Hợp đồng sắp hết hạn', body: `${k.code} · ${k.customerName} — còn ${left} ngày (${fmtVn(k.endDate)})`, href: `/contracts/${k.id}`, at: `${k.endDate}T00:00:00.000Z` });
   }
   for (const d of mine(s.debts)) {
     const rest = d.amount - d.paidAmount; if (!d.dueDate || rest <= 0) continue;
     const left = diffDays(d.dueDate, today), href = '/finance';
-    if (left < 0) out.push({ key: `recv-overdue:${d.id}`, kind: 'receivable', level: 'danger', title: 'Khoản thu quá hạn', body: `${d.customerName} · ${d.contractCode} — còn ${vnd(rest)}, quá hạn ${-left} ngày`, href, at: `${d.dueDate}T00:00:00.000Z` });
-    else if (left <= 7) out.push({ key: `recv-soon:${d.id}`, kind: 'receivable', level: 'warning', title: 'Khoản thu sắp đến hạn', body: `${d.customerName} · ${d.contractCode} — ${vnd(rest)}, hạn ${fmtVn(d.dueDate)}`, href, at: `${d.dueDate}T00:00:00.000Z` });
+    if (left < 0) emit(d, { key: `recv-overdue:${d.id}`, kind: 'receivable', level: 'danger', title: 'Khoản thu quá hạn', body: `${d.customerName} · ${d.contractCode} — còn ${vnd(rest)}, quá hạn ${-left} ngày`, href, at: `${d.dueDate}T00:00:00.000Z` });
+    else if (left <= 7) emit(d, { key: `recv-soon:${d.id}`, kind: 'receivable', level: 'warning', title: 'Khoản thu sắp đến hạn', body: `${d.customerName} · ${d.contractCode} — ${vnd(rest)}, hạn ${fmtVn(d.dueDate)}`, href, at: `${d.dueDate}T00:00:00.000Z` });
   }
   for (const q of mine(s.quotes)) {
     if (q.effectiveStatus !== 'sent') continue; const left = diffDays(q.validUntil, today);
-    if (left >= 0 && left <= 3) out.push({ key: `quote-exp:${q.id}`, kind: 'quotation', level: 'warning', title: 'Báo giá sắp hết hiệu lực', body: `${q.code} · ${q.customerName} — hiệu lực đến ${fmtVn(q.validUntil)}`, href: `/quotations/${q.id}`, at: `${q.validUntil}T00:00:00.000Z` });
+    if (left >= 0 && left <= 3) emit(q, { key: `quote-exp:${q.id}`, kind: 'quotation', level: 'warning', title: 'Báo giá sắp hết hiệu lực', body: `${q.code} · ${q.customerName} — hiệu lực đến ${fmtVn(q.validUntil)}`, href: `/quotations/${q.id}`, at: `${q.validUntil}T00:00:00.000Z` });
   }
   for (const o of mine(s.opps)) {
     if (o.status !== 'open' || !o.expectedCloseDate) continue; const left = diffDays(o.expectedCloseDate, today);
-    if (left < 0) out.push({ key: `opp-late:${o.id}`, kind: 'opportunity', level: 'warning', title: 'Cơ hội đã quá ngày dự kiến chốt', body: `${o.code} · ${o.title} — dự kiến ${fmtVn(o.expectedCloseDate)}, hãy cập nhật`, href: `/opportunities/${o.id}`, at: `${o.expectedCloseDate}T00:00:00.000Z` });
-    else if (left <= 7) out.push({ key: `opp-soon:${o.id}`, kind: 'opportunity', level: 'info', title: 'Cơ hội sắp đến ngày chốt', body: `${o.code} · ${o.title} — dự kiến ${fmtVn(o.expectedCloseDate)}`, href: `/opportunities/${o.id}`, at: `${o.expectedCloseDate}T00:00:00.000Z` });
+    if (left < 0) emit(o, { key: `opp-late:${o.id}`, kind: 'opportunity', level: 'warning', title: 'Cơ hội đã quá ngày dự kiến chốt', body: `${o.code} · ${o.title} — dự kiến ${fmtVn(o.expectedCloseDate)}, hãy cập nhật`, href: `/opportunities/${o.id}`, at: `${o.expectedCloseDate}T00:00:00.000Z` });
+    else if (left <= 7) emit(o, { key: `opp-soon:${o.id}`, kind: 'opportunity', level: 'info', title: 'Cơ hội sắp đến ngày chốt', body: `${o.code} · ${o.title} — dự kiến ${fmtVn(o.expectedCloseDate)}`, href: `/opportunities/${o.id}`, at: `${o.expectedCloseDate}T00:00:00.000Z` });
   }
   for (const t of mine(s.tickets)) {
     if (!t.resolveDueAt || !['new', 'in_progress', 'waiting_customer'].includes(t.status)) continue;
     const dl = Date.parse(t.resolveDueAt), href = `/care/tickets/${t.id}`;
-    if (dl < s.nowMs) out.push({ key: `care-overdue:${t.id}`, kind: 'care', level: 'danger', title: 'Yêu cầu CSKH quá hạn xử lý', body: `${t.code} · ${t.customerName} — ${t.title}`, href, at: t.resolveDueAt });
-    else if (dl - s.nowMs <= 4 * HOUR) out.push({ key: `care-soon:${t.id}`, kind: 'care', level: 'warning', title: 'Yêu cầu CSKH sắp đến hạn', body: `${t.code} · ${t.customerName} — hạn ${vnTime(t.resolveDueAt)}`, href, at: t.resolveDueAt });
+    if (dl < s.nowMs) emit(t, { key: `care-overdue:${t.id}`, kind: 'care', level: 'danger', title: 'Yêu cầu CSKH quá hạn xử lý', body: `${t.code} · ${t.customerName} — ${t.title}`, href, at: t.resolveDueAt });
+    else if (dl - s.nowMs <= 4 * HOUR) emit(t, { key: `care-soon:${t.id}`, kind: 'care', level: 'warning', title: 'Yêu cầu CSKH sắp đến hạn', body: `${t.code} · ${t.customerName} — hạn ${vnTime(t.resolveDueAt)}`, href, at: t.resolveDueAt });
   }
   for (const e of s.events ?? []) {
     const involved = e.ownerUid === s.uid || e.attendeeUids.includes(s.uid); if (!involved) continue;

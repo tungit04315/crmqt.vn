@@ -36,13 +36,6 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
       { label: 'Cơ hội thất bại', href: '/opportunities/lost' },
       { label: 'Dự báo & phân tích', href: '/opportunities/forecast' },
       { label: 'Cấu hình giai đoạn', href: '/opportunities/stages' }] }
-  : label === 'Chăm sóc khách hàng'
-  ? { label, icon, href, children: [
-      { label: 'Tất cả yêu cầu', href: '/care/tickets' },
-      { label: 'Yêu cầu mới', href: '/care/tickets/status/new' },
-      { label: 'Yêu cầu đang xử lý', href: '/care/tickets/status/in-progress' },
-      { label: 'Yêu cầu chờ phản hồi', href: '/care/tickets/status/waiting' },
-      { label: 'Yêu cầu đã giải quyết', href: '/care/tickets/status/resolved' }] }
   : label === 'Công việc'
   ? { label, icon, href, children: [
       { label: 'Tất cả công việc', href: '/tasks' },
@@ -67,10 +60,6 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
       { label: 'Đơn vị tính', href: '/products/units' },
       { label: 'Thuế suất', href: '/products/tax-rates' },
       { label: 'Yêu cầu đổi giá', href: '/products/price-requests' }] }
-  : label === 'Báo giá & Đơn hàng'
-  ? { label, icon, href, children: [
-      { label: 'Danh sách báo giá', href: '/quotations' },
-      { label: 'Tạo báo giá', href: '/quotations/new' }] }
   : label === 'Hợp đồng'
   ? { label, icon, href, children: [
       { label: 'Tất cả hợp đồng', href: '/contracts' },

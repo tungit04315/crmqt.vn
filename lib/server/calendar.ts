@@ -132,13 +132,13 @@ export async function colleagues(c: Ctx) {
 export async function notificationSources(c: Ctx, nowMs: number): Promise<NotifSources> {
   const [docs, src] = await Promise.all([myEventDocs(c), loadSources(c)]);
   return {
-    uid: c.uid, nowMs,
-    tasks: src.tasks?.items.map(w => ({ id: w.row.id, title: w.row.title, customerName: w.row.customerName, deadlineAt: w.row.deadlineAt, statusGroup: w.row.statusGroup, ownerUid: w.ownerUid })),
-    contracts: src.contracts?.items.map(w => ({ id: w.row.id, code: w.row.code, title: w.row.title, customerName: w.row.customerName, endDate: w.row.endDate, effectiveStatus: w.row.effectiveStatus, ownerUid: w.ownerUid })),
-    debts: src.recv?.items.flatMap(w => (w.row.kind === 'debt' ? [{ id: w.row.id, contractCode: w.row.contractCode, label: w.row.label, customerName: w.row.customerName, amount: w.row.amount, paidAmount: w.row.paidAmount, dueDate: w.row.dueDate, ownerUid: w.ownerUid }] : [])),
-    quotes: src.quotes?.items.map(q => ({ id: q.id, code: q.code, title: q.title, customerName: q.customerName, validUntil: q.validUntil, effectiveStatus: q.effectiveStatus, ownerUid: q.ownerUid })),
-    opps: src.opps?.items.map(o => ({ id: o.id, code: o.code, title: o.title, customerName: o.customerName, expectedCloseDate: o.expectedCloseDate, status: o.status, ownerUid: o.ownerUid })),
-    tickets: src.care?.items.map(w => ({ id: w.row.id, code: w.row.code, title: w.row.title, customerName: w.row.customerName, resolveDueAt: w.row.resolveDueAt, status: w.row.status, ownerUid: w.ownerUid })),
+    uid: c.uid, nowMs, oversight: ['super_admin', 'director', 'manager'].includes(c.role),
+    tasks: src.tasks?.items.map(w => ({ id: w.row.id, title: w.row.title, customerName: w.row.customerName, deadlineAt: w.row.deadlineAt, statusGroup: w.row.statusGroup, ownerUid: w.ownerUid, ownerName: w.row.ownerName })),
+    contracts: src.contracts?.items.map(w => ({ id: w.row.id, code: w.row.code, title: w.row.title, customerName: w.row.customerName, endDate: w.row.endDate, effectiveStatus: w.row.effectiveStatus, ownerUid: w.ownerUid, ownerName: w.row.ownerName })),
+    debts: src.recv?.items.flatMap(w => (w.row.kind === 'debt' ? [{ id: w.row.id, contractCode: w.row.contractCode, label: w.row.label, customerName: w.row.customerName, amount: w.row.amount, paidAmount: w.row.paidAmount, dueDate: w.row.dueDate, ownerUid: w.ownerUid, ownerName: w.row.ownerName }] : [])),
+    quotes: src.quotes?.items.map(q => ({ id: q.id, code: q.code, title: q.title, customerName: q.customerName, validUntil: q.validUntil, effectiveStatus: q.effectiveStatus, ownerUid: q.ownerUid, ownerName: q.ownerName })),
+    opps: src.opps?.items.map(o => ({ id: o.id, code: o.code, title: o.title, customerName: o.customerName, expectedCloseDate: o.expectedCloseDate, status: o.status, ownerUid: o.ownerUid, ownerName: o.ownerName })),
+    tickets: src.care?.items.map(w => ({ id: w.row.id, code: w.row.code, title: w.row.title, customerName: w.row.customerName, resolveDueAt: w.row.resolveDueAt, status: w.row.status, ownerUid: w.ownerUid, ownerName: w.row.assigneeName })),
     events: docs.map(({ id, d }) => ({ id, title: d.title, startIso: new Date(ts(d.startAt) ?? 0).toISOString(), allDay: !!d.allDay, startDate: d.startDate, ownerUid: d.ownerUid, ownerName: d.ownerName, attendeeUids: d.attendeeUids ?? [], createdAtMs: ts(d.createdAt) ?? 0 })),
   };
 }

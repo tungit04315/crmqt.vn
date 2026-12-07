@@ -70,4 +70,11 @@ describe('luật thông báo', () => {
     assert.deepEqual(keys({ ...base, events: [e({ ownerUid: 'u2', attendeeUids: ['u3'] })] }), []);
     assert.deepEqual(keys({ ...base, events: [e({ allDay: true })] }), ['event-today:e:2026-12-05']);
   });
+  it('người quản lý: nhận thêm cảnh báo KHẨN của nhân viên (kèm tên), không nhận mức cảnh báo/thông tin của người khác', () => {
+    const t = (id: string, deadlineAt: string, ownerUid: string) => ({ id, title: id, customerName: '', deadlineAt, statusGroup: 'open', ownerUid, ownerName: 'Nguyễn A' });
+    const tasks = [t('a', '2026-12-04T03:00:00Z', 'u2'), t('b', '2026-12-05T20:00:00Z', 'u2'), t('c', '2026-12-04T03:00:00Z', 'u1')];
+    assert.deepEqual(keys({ ...base, tasks }), ['task-overdue:c']);
+    const r = buildNotifications({ ...base, oversight: true, tasks });
+    assert.deepEqual(r.map(x => x.key).sort(), ['task-overdue:a', 'task-overdue:c']); assert.match(r.find(x => x.key === 'task-overdue:a')!.body, /^Nguyễn A: /); assert.doesNotMatch(r.find(x => x.key === 'task-overdue:c')!.body, /^Nguyễn A/);
+  });
 });
