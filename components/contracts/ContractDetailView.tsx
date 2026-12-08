@@ -10,6 +10,7 @@ import { formatDate, formatVnd } from '@/lib/opportunity-core';
 import { ACCEPT_LABEL, FORMAT_LABEL, RECORD_LABEL, REQ_TYPE_LABEL, TYPE_LABEL, todayVN, type ReqType } from '@/lib/contract-core';
 import type { ContractDetail, RequestDto } from '@/types/contract';
 import SigningPanel from './SigningPanel';
+import ContractPdfPreview from './ContractPdfPreview';
 import Dlg, { type FieldDef } from './Dlg';
 import { btn, CStatusBadge, Empty, errMsg, HIST_META, ReqBadge, th } from './ui';
 
@@ -28,7 +29,7 @@ export const reqSummary = (r: Pick<RequestDto, 'type' | 'newEndDate' | 'newValue
 
 export default function ContractDetailView() {
   const { id } = useParams<{ id: string }>(); const router = useRouter();
-  const [d, setD] = useState<ContractDetail | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [d, setD] = useState<ContractDetail | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [preview, setPreview] = useState(false);
   const [tab, setTab] = useState<Tab>('overview'); const [dlg, setDlg] = useState<Dialog | null>(null);
   const load = useCallback(() => api<ContractDetail>(`/api/contracts/${id}`).then(setD).catch(e => setErr(errMsg(e, 'Không tải được hợp đồng.'))), [id]);
   useEffect(() => { load(); }, [load]);
@@ -70,6 +71,7 @@ export default function ContractDetailView() {
     <div className="flex flex-wrap items-start justify-between gap-3"><div><Link href="/contracts" className="text-xs text-slate-500 hover:underline">← Hợp đồng</Link>
       <h1 className="text-2xl font-bold text-slate-900">{c.code} · {c.title}</h1><div className="mt-1"><CStatusBadge s={c.effectiveStatus} /></div></div>
       <div className="flex flex-wrap gap-2">
+        {d.doc && <button disabled={busy} onClick={() => setPreview(true)} className={`${btn} border border-blue-200 text-blue-700 hover:bg-blue-50`}>Xem trước</button>}
         {d.doc && <button disabled={busy} onClick={() => { setErr(null); download(`/api/contracts/${id}/pdf`, `${c.contractNumber || c.code}.pdf`).then(() => notify.success('Đã tải PDF hợp đồng.', 'Tải PDF thành công')).catch(e => { const m = errMsg(e, 'Không tạo được PDF.'); setErr(m); notify.error(m, 'Tải PDF thất bại'); }); }} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Tải PDF</button>}
         {can.edit && <Link href={`/contracts/${id}/edit`} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Chỉnh sửa</Link>}
         {can.submit && <button disabled={busy} onClick={() => act('submit', `Gửi duyệt hợp đồng ${c.code}? Sau khi gửi sẽ không sửa trực tiếp được.`)} className={`${btn} bg-blue-600 text-white`}>Gửi duyệt</button>}
@@ -108,5 +110,6 @@ export default function ContractDetailView() {
           <td className="p-2">{r.reason}{r.decisionNote && <div className="mt-1 text-slate-500">Ghi chú duyệt: {r.decisionNote}</div>}</td><td className="p-2">{r.createdByName}<div className="text-slate-400">{formatDate(r.createdAt.slice(0, 10))}</div></td><td className="p-2"><ReqBadge s={r.status} />{r.decidedByName && <div className="mt-1 text-slate-400">{r.decidedByName}</div>}</td>
           <td className="whitespace-nowrap p-2">{r.can.decide && <><button onClick={() => open(decide(r, 'approve'))} className="mr-2 text-emerald-700 hover:underline">Duyệt</button><button onClick={() => open(decide(r, 'reject'))} className="mr-2 text-red-600 hover:underline">Từ chối</button></>}{r.can.cancel && <button onClick={() => open(decide(r, 'cancel'))} className="text-slate-600 hover:underline">Hủy</button>}</td></tr>)}</tbody></table></div> : <Empty>Chưa có yêu cầu nào.</Empty>)}
       {tab === 'history' && <Timeline items={d.history} meta={HIST_META} />}</div>
+    {preview && <ContractPdfPreview path={`/api/contracts/${id}/pdf`} fileName={`${c.contractNumber || c.code}.pdf`} title={`Xem trước hợp đồng ${c.contractNumber || c.code}`} note={c.status === 'draft' || c.status === 'pending_approval' || c.status === 'pending_signature' ? 'Hợp đồng chưa có hiệu lực. Đây là bản dựng từ nội dung đã lưu.' : ''} onClose={() => setPreview(false)} />}
     {dlg && <Dlg title={dlg.title} fields={dlg.fields} submitLabel={dlg.submit} danger={dlg.danger} intro={dlg.intro} onClose={() => setDlg(null)} onSubmit={async v => { await dlg.run(v); notify.success(dlg.ok ?? 'Đã lưu thay đổi.'); }} />}</div>);
 }
