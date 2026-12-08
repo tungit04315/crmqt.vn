@@ -10,6 +10,7 @@ import {
 import { panel } from '@/components/ui/kit';
 import { SRC, evStyle } from './theme';
 import EventModal, { type Draft } from './EventModal';
+import { EventTipProvider, useEventTip } from './EventTip';
 
 type View = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: { key: View; label: string }[] = [{ key: 'month', label: 'Tháng' }, { key: 'week', label: 'Tuần' }, { key: 'day', label: 'Ngày' }, { key: 'agenda', label: 'Danh sách' }];
@@ -34,8 +35,8 @@ function titleFor(view: View, cur: string) {
 const timeLabel = (e: CalEvent) => (e.allDay ? 'Cả ngày' : e.end ? `${vnTime(e.start)} – ${vnTime(e.end)}` : vnTime(e.start));
 
 function Pill({ e, onPick }: { e: CalEvent; onPick: (e: CalEvent) => void }) {
-  const st = evStyle(e);
-  return (<button type="button" onClick={ev => { ev.stopPropagation(); onPick(e); }} title={`${e.title}${e.subtitle ? ` — ${e.subtitle}` : ''}`}
+  const st = evStyle(e), tip = useEventTip();
+  return (<button type="button" onClick={ev => { ev.stopPropagation(); onPick(e); }} {...tip(e)}
     className={`flex w-full items-center gap-1 truncate rounded-md px-1.5 py-[3px] text-left text-[11px] font-medium leading-tight ring-1 ring-inset transition hover:brightness-95 ${st.chip}`}>
     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${st.dot}`} />{!e.allDay && <span className="shrink-0 tabular-nums opacity-70">{vnTime(e.start)}</span>}<span className={`truncate ${st.text}`}>{e.title}</span></button>);
 }
@@ -68,7 +69,7 @@ export default function CalendarView() {
   const weekDays = view === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cur), i)) : view === 'day' ? [cur] : [];
   const agenda = useMemo(() => { const days = [...byDay.keys()].filter(d => d >= from && d <= to).sort(); return days.map(d => [d, byDay.get(d)!] as const); }, [byDay, from, to]);
 
-  return (<div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+  return (<EventTipProvider><div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
     <section className={`${panel} min-w-0 overflow-hidden`} aria-label="Lịch">
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
         <div className="flex items-center gap-1">
@@ -122,12 +123,12 @@ export default function CalendarView() {
       </div>
     </aside>
     {modal && <EventModal draft={modal.draft} event={modal.event} onClose={() => setModal(null)} onSaved={() => { setModal(null); setDetail(null); void load(); }} />}
-  </div>);
+  </div></EventTipProvider>);
 }
 
 function AgendaRow({ e, onPick }: { e: CalEvent; onPick: (e: CalEvent) => void }) {
-  const st = evStyle(e);
-  return (<li><button type="button" onClick={() => onPick(e)} className="flex w-full items-stretch gap-3 rounded-xl p-2 text-left transition hover:bg-slate-50">
+  const st = evStyle(e), tip = useEventTip();
+  return (<li><button type="button" onClick={() => onPick(e)} {...tip(e)} className="flex w-full items-stretch gap-3 rounded-xl p-2 text-left transition hover:bg-slate-50">
     <span className={`w-1 shrink-0 rounded-full ${st.bar}`} /><span className="min-w-0 flex-1"><span className={`block truncate text-[13px] font-semibold text-slate-800 ${st.text}`}>{e.title}</span>
       <span className="block truncate text-xs text-slate-500">{timeLabel(e)}{e.subtitle ? ` · ${e.subtitle}` : ''}</span></span>
     <span className={`h-fit shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${SRC[e.source].soft}`}>{SRC[e.source].label}</span></button></li>);
@@ -153,7 +154,7 @@ function Detail({ e, onClose, onEdit }: { e: CalEvent; onClose: () => void; onEd
 }
 
 function TimeGrid({ days, byDay, today, onPick, onCreate }: { days: string[]; byDay: Map<string, CalEvent[]>; today: string; onPick: (e: CalEvent) => void; onCreate: (d: string, t?: string) => void }) {
-  const scroller = useRef<HTMLDivElement>(null), [now, setNow] = useState(() => Date.now());
+  const tip = useEventTip(), scroller = useRef<HTMLDivElement>(null), [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 7 * HOUR_PX; const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const vnNowMin = (() => { const t = vnTime(new Date(now).toISOString()); return Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); })();
   const allDay = days.map(d => (byDay.get(d) ?? []).filter(e => e.allDay || (e.end && vnDateOfIso(e.end) !== vnDateOfIso(e.start) && e.source === 'event')));
@@ -171,7 +172,7 @@ function TimeGrid({ days, byDay, today, onPick, onCreate }: { days: string[]; by
           return (<div key={d} className="relative border-l border-slate-100" onClick={ev => { const r = ev.currentTarget.getBoundingClientRect(), m = Math.max(0, Math.min(23, Math.floor((ev.clientY - r.top) / HOUR_PX))); onCreate(d, `${String(m).padStart(2, '0')}:00`); }}>
             {Array.from({ length: 24 }, (_, h) => <div key={h} className={`absolute inset-x-0 border-t ${h === 0 ? 'border-transparent' : 'border-slate-100'}`} style={{ top: h * HOUR_PX }} />)}
             {d === today && <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: (vnNowMin / 60) * HOUR_PX }}><i className="-ml-1 h-2 w-2 rounded-full bg-red-500" /><i className="h-px flex-1 bg-red-500" /></div>}
-            {placed.map(p => { const st = evStyle(p.e); return (<button type="button" key={p.e.id} onClick={ev => { ev.stopPropagation(); onPick(p.e); }} title={p.e.title}
+            {placed.map(p => { const st = evStyle(p.e); return (<button type="button" key={p.e.id} onClick={ev => { ev.stopPropagation(); onPick(p.e); }} {...tip(p.e)}
               className={`absolute overflow-hidden rounded-lg border-l-[3px] px-1.5 py-1 text-left text-[11px] leading-tight shadow-sm ring-1 ring-inset transition hover:z-20 hover:shadow-md ${st.chip} ${st.border}`}
               style={{ top: (p.top / 60) * HOUR_PX + 1, height: Math.max(20, (p.height / 60) * HOUR_PX - 2), left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)` }}>
               <span className={`block truncate font-semibold ${st.text}`}>{p.e.title}</span><span className="block truncate opacity-70">{timeLabel(p.e)}</span></button>); })}
