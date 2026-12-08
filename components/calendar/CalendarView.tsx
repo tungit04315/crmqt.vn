@@ -49,6 +49,12 @@ export default function CalendarView() {
   const [modal, setModal] = useState<{ draft: Draft; event?: CalEvent } | null>(null), [detail, setDetail] = useState<CalEvent | null>(null);
   const seq = useRef(0), today = data?.today ?? vnDate(Date.now());
   useEffect(() => { const t = setTimeout(() => { const v = lsGet('cal.view') as View | null; if (v && VIEWS.some(x => x.key === v)) setView(v); if (lsGet('cal.mine') === '0') setMineOnly(false); try { setOff(new Set(JSON.parse(lsGet('cal.off') ?? '[]'))); } catch { /* bỏ qua */ } }, 0); return () => clearTimeout(t); }, []);
+  useEffect(() => { // máy chưa có lựa chọn riêng → dùng mặc định đã lưu ở Tùy chọn của tôi
+    if (lsGet('cal.view') !== null && lsGet('cal.mine') !== null) return;
+    let alive = true;
+    api<{ preferences: { calendarView: View; calendarMineOnly: boolean } }>('/api/me').then(r => { if (!alive) return; if (lsGet('cal.view') === null) setView(r.preferences.calendarView); if (lsGet('cal.mine') === null) setMineOnly(r.preferences.calendarMineOnly); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
   const [from, to] = useMemo(() => rangeFor(view, cur), [view, cur]);
   const load = useCallback(async () => {
     const my = ++seq.current; setLoading(true);

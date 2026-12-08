@@ -14,7 +14,7 @@ interface Ctx {
   loginWithEmail: (email: string, password: string, remember: boolean) => Promise<void>;
   loginWithGoogle: (remember: boolean) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
-  logout: () => Promise<void>; clearError: () => void;
+  logout: () => Promise<void>; clearError: () => void; refreshProfile: () => Promise<void>;
 }
 const AuthContext = createContext<Ctx | null>(null);
 
@@ -89,6 +89,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       catch (e) { const c = (e as { code?: string }).code; if (c !== 'auth/user-not-found') throw e; }
     },
     logout: () => signOut(auth),
+    // Nạp lại hồ sơ sau khi người dùng tự sửa (tên, ảnh, tùy chọn) để menu cập nhật ngay
+    refreshProfile: async () => { if (user) setProfile(await loadValidProfile(user)); },
   }), [status, user, profile, authError]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

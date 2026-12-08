@@ -9,6 +9,7 @@ import { adminDb } from './firebase-admin';
 import { HttpError } from './errors';
 import type { Ctx } from './auth';
 import { notificationSources } from './calendar';
+import { userPrefs } from './me';
 import { NOTIF_THROTTLE_MS, buildNotifications, type NotifCandidate, type NotifLevel } from '../calendar-core';
 
 const col = () => adminDb().collection('notifications');
@@ -46,8 +47,9 @@ async function maybeSync(c: Ctx, force: boolean, nowMs: number) {
 export async function listNotifications(c: Ctx, sp: URLSearchParams, nowMs = Date.now()) {
   let syncError = false;
   try { await maybeSync(c, sp.get('refresh') === '1', nowMs); } catch (e) { console.error('[notifications:sync]', e); syncError = true; }
-  const snap = await col().where('uid', '==', c.uid).where('organizationId', '==', c.orgId).limit(1000).get();
-  const all = snap.docs.map(d => ({ id: d.id, d: d.data() as NDoc })).filter(({ d }) => !d.resolved && !d.dismissedAt && nowMs - (ms(d.createdAt) ?? nowMs) <= MAX_AGE_MS)
+  const [snap, prefs] = await Promise.all([col().where('uid', '==', c.uid).where('organizationId', '==', c.orgId).limit(1000).get(), userPrefs(c.uid).catch(() => null)]);
+  const off = new Set<string>(prefs?.notifyOff ?? []); // loại thông báo người dùng đã tắt ở Tùy chọn của tôi
+  const all = snap.docs.map(d => ({ id: d.id, d: d.data() as NDoc })).filter(({ d }) => !d.resolved && !d.dismissedAt && !off.has(d.kind) && nowMs - (ms(d.createdAt) ?? nowMs) <= MAX_AGE_MS)
     .sort((a, b) => (ms(b.d.createdAt) ?? 0) - (ms(a.d.createdAt) ?? 0) || b.d.at.localeCompare(a.d.at));
   const limit = Math.min(MAX_LIST, Math.max(1, Number(sp.get('limit')) || 50));
   const items: NotificationDto[] = all.slice(0, limit).map(({ id, d }) => ({ id, kind: d.kind, level: d.level, title: d.title, body: d.body, href: d.href, at: d.at, read: !!d.readAt }));

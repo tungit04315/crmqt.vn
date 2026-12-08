@@ -8,5 +8,6 @@ export interface UserProfile {
   phoneNumber: string | null; avatarUrl: string | null;
   role: Role; organizationId: string; branchId: string | null; departmentId: string | null; position: string | null;
   status: UserStatus; authProvider: 'password' | 'google';
+  preferences?: unknown; // tùy chọn riêng của người dùng (xem lib/profile-core.ts → normalizePrefs)
   lastLoginAt: Timestamp | null; createdAt: Timestamp; updatedAt: Timestamp;
 }

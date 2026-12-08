@@ -7,6 +7,7 @@ import { menu } from '@/lib/dashboard-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { Modal } from '@/components/ui/Modal';
 import NotificationBell from '@/components/calendar/NotificationBell';
+import Avatar from '@/components/profile/Avatar';
 import { Alert, FormFooter } from '@/components/ui/form';
 import type { Role } from '@/types/user';
 import { CARE_ROLES } from '@/lib/care-core';
@@ -145,7 +146,6 @@ export function Header({ onToggle }: { onToggle: () => void }) {
   const [askLogout, setAskLogout] = useState(false), [loggingOut, setLoggingOut] = useState(false), [logoutErr, setLogoutErr] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const name = profile?.displayName || profile?.email || 'Tài khoản';
-  const parts = name.trim().split(/\s+/), initials = (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase();
   useEffect(() => { // menu người dùng: bấm ra ngoài hoặc nhấn Esc để đóng
     if (!menuOpen) return;
     const down = (e: MouseEvent) => { const box = menuRef.current; if (box && !box.contains(e.target as Node)) setMenuOpen(false); }; // chưa gắn ref thì không tự đóng menu
@@ -173,7 +173,7 @@ export function Header({ onToggle }: { onToggle: () => void }) {
         <Link href="/notifications" aria-label="Lịch" title="Lịch" className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100"><Icons.Calendar size={20} /></Link><Icons.MessageSquare size={20} />
         <div className="relative" ref={menuRef}>
           <button onClick={() => setMenuOpen(!menuOpen)} aria-haspopup="menu" aria-expanded={menuOpen} className="flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">{initials}</span>
+            <Avatar name={name} url={profile?.avatarUrl} />
             <span className="hidden text-left leading-tight md:block"><span className="block max-w-[180px] truncate text-[13px] font-semibold text-slate-900">{name}</span>
               <span className="text-[11px] text-slate-500">{profile ? ROLE_LABEL[profile.role] : ''}</span></span>
             <Icons.ChevronDown size={16} /></button>
@@ -181,7 +181,8 @@ export function Header({ onToggle }: { onToggle: () => void }) {
             <div className="border-b px-3 py-2"><div className="truncate text-xs font-medium text-slate-700">{name}</div>
               {profile?.email && <div className="truncate text-xs text-slate-500">{profile.email}</div>}
               {profile && <div className="truncate text-xs text-slate-500">{ROLE_LABEL[profile.role]}{profile.position ? ` · ${profile.position}` : ''}</div>}</div>
-            {['Hồ sơ cá nhân', 'Cài đặt'].map(t => <div key={t} className="cursor-pointer px-3 py-2 hover:bg-slate-50">{t}</div>)}
+            <Link role="menuitem" href="/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50"><Icons.UserRound size={15} className="text-slate-400" />Hồ sơ cá nhân</Link>
+            <Link role="menuitem" href="/preferences" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50"><Icons.SlidersHorizontal size={15} className="text-slate-400" />Tùy chọn của tôi</Link>
             <button role="menuitem" onClick={() => { setMenuOpen(false); setLogoutErr(null); setAskLogout(true); }} className="flex w-full items-center gap-2 border-t px-3 py-2 text-left text-red-600 hover:bg-red-50"><Icons.LogOut size={15} />Đăng xuất</button></div>}
         </div>
       </div>
