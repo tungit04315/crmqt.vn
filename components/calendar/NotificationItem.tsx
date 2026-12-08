@@ -1,4 +1,5 @@
 'use client';
+import TipBubble from '@/components/ui/TipBubble';
 import Link from 'next/link';
 import * as Icons from 'lucide-react';
 import { vnDate, fmtVn, vnTime } from '@/lib/calendar-core';
@@ -29,6 +30,6 @@ export default function NotificationItem({ n, onOpen, onDismiss, compact = false
   const cls = 'flex flex-1 items-start gap-3 text-left';
   return (<li className={`group flex items-start gap-1 rounded-xl px-3 py-2.5 transition hover:bg-slate-50 ${n.read ? '' : 'bg-blue-50/40'}`}>
     {n.href ? <Link href={n.href} onClick={onOpen} className={cls}>{body}</Link> : <button type="button" onClick={onOpen} className={cls}>{body}</button>}
-    {onDismiss && <button type="button" onClick={onDismiss} title="Ẩn thông báo" aria-label="Ẩn thông báo" className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-300 opacity-0 transition hover:bg-slate-100 hover:text-slate-600 focus-visible:opacity-100 group-hover:opacity-100"><Icons.X size={14} /></button>}
+    {onDismiss && <button type="button" onClick={onDismiss} aria-label="Ẩn thông báo" className="group/tip relative mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-300 opacity-0 transition hover:bg-slate-100 hover:text-slate-600 focus-visible:opacity-100 group-hover:opacity-100"><Icons.X size={14} /><TipBubble side="left">Ẩn thông báo</TipBubble></button>}
   </li>);
 }

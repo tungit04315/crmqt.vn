@@ -11,6 +11,7 @@ import { panel } from '@/components/ui/kit';
 import { SRC, evStyle } from './theme';
 import EventModal, { type Draft } from './EventModal';
 import { EventTipProvider, useEventTip } from './EventTip';
+import TipBubble from '@/components/ui/TipBubble';
 
 type View = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: { key: View; label: string }[] = [{ key: 'month', label: 'Tháng' }, { key: 'week', label: 'Tuần' }, { key: 'day', label: 'Ngày' }, { key: 'agenda', label: 'Danh sách' }];
@@ -79,7 +80,7 @@ export default function CalendarView() {
         <h2 className="min-w-[150px] text-lg font-semibold tracking-tight text-slate-900" aria-live="polite">{titleFor(view, cur)}</h2>
         {loading && <Icons.Loader2 size={16} className="animate-spin text-slate-400" aria-label="Đang tải" />}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600" title="Tắt để xem cả mốc của nhân viên trong phạm vi bạn được xem"><input type="checkbox" checked={mineOnly} onChange={e => { setMineOnly(e.target.checked); lsSet('cal.mine', e.target.checked ? '1' : '0'); }} className="h-3.5 w-3.5 rounded border-slate-300" />Chỉ của tôi</label>
+          <label className="group/tip relative flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={mineOnly} onChange={e => { setMineOnly(e.target.checked); lsSet('cal.mine', e.target.checked ? '1' : '0'); }} className="h-3.5 w-3.5 rounded border-slate-300" />Chỉ của tôi<TipBubble>Tắt để xem cả mốc của nhân viên trong phạm vi bạn được xem</TipBubble></label>
           <div className="flex gap-0.5 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Kiểu xem">{VIEWS.map(v => <button key={v.key} role="tab" aria-selected={view === v.key} onClick={() => setV(v.key)} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${view === v.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>{v.label}</button>)}</div>
           <button type="button" onClick={() => create(sel)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700"><Icons.Plus size={16} />Tạo lịch</button></div></div>
       {error && <p role="alert" className="m-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}<button type="button" onClick={() => void load()} className="font-medium underline">Thử lại</button></p>}
