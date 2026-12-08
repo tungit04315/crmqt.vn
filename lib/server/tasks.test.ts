@@ -190,9 +190,11 @@ describe('trạng thái, tiến độ, mở lại', () => {
     const id = await mk(mgrA, 'empA', { collaboratorUids: ['empA2'], checklist: ['Gọi khách', 'Gửi mail'] });
     const cl = (doc(id).checklist as { id: string; text: string; done: boolean }[]).map((x, i) => ({ ...x, done: i === 0 }));
     await T.updateWork(empA, id, { progress: 40, delayReason: 'Chờ khách', checklist: cl });
-    assert.deepEqual([doc(id).progress, doc(id).delayReason, doc(id).checklist[0].done], [40, 'Chờ khách', true]);
+    assert.deepEqual([doc(id).progress, doc(id).delayReason, doc(id).checklist[0].done], [50, 'Chờ khách', true]); // có checklist → tiến độ do máy chủ tự tính (1/2 = 50%), bỏ qua số 40 do client gửi
     const w = hist(id).find(h => h.type === 'work')!; assert.deepEqual(w.changes.map((c: { field: string }) => c.field), ['progress', 'delayReason', 'checklist']);
     assert.equal((await T.updateWork(empA, id, { progress: 40 })).changed, false);
+    const all = cl.map(x => ({ ...x, done: true })); await T.updateWork(empA, id, { checklist: all });
+    assert.equal(doc(id).progress, 99, 'tick đủ vẫn tối đa 99% cho tới khi hoàn thành công việc');
     await fails(T.updateWork(empA2, id, { progress: 90 }), 403); await fails(T.updateWork(empA, id, { progress: 101 }), 400);
   });
 });

@@ -7,7 +7,7 @@ import { HttpError } from './errors';
 import type { Ctx } from './auth';
 import { assertCustomerAccess } from './customer-access';
 import {
-  BULK_MAX, OVERDUE_GRACE_MS, can, canAssignTo, diffTask, dueReminder, firstOfGroup, flagsOf, formatDateTime, formatTaskCode, groupOf, isOverdue, isTerminal, overdueDays,
+  BULK_MAX, OVERDUE_GRACE_MS, can, checklistProgress, canAssignTo, diffTask, dueReminder, firstOfGroup, flagsOf, formatDateTime, formatTaskCode, groupOf, isOverdue, isTerminal, overdueDays,
   parseBulk, parseComment, parseConfig, parseLink, parseListQuery, parseReason, parseStatusChange, parseTaskInput, parseWork, scopeOf, statusDef, tasksCsv, vnDayStart,
   type Actor, type DiffSide, type ListQuery, type TaskRef,
 } from '../task-core';
@@ -380,7 +380,9 @@ export async function updateWork(c: Ctx, id: string, raw: unknown) {
   return mutate(c, id, { version: typeof version === 'number' ? version : undefined }, d => {
     if (!can.work(actorOf(c), refOf(d))) throw forbid('Bạn không có quyền cập nhật tiến độ công việc này (hoặc công việc đã hoàn thành / hủy).');
     const update: Record<string, unknown> = {}, changes: Change[] = [];
-    if (w.progress !== undefined && w.progress !== d.progress) { update.progress = w.progress; changes.push({ field: 'progress', label: 'Tiến độ', from: `${d.progress ?? 0}%`, to: `${w.progress}%` }); }
+    // Có checklist → tiến độ do MÁY CHỦ tự tính theo số mục đã tick (bỏ qua số do trình duyệt gửi); không có checklist → theo số người dùng kéo.
+    const target = checklistProgress(w.checklist ?? d.checklist ?? []) ?? w.progress;
+    if (target !== undefined && target !== d.progress) { update.progress = target; changes.push({ field: 'progress', label: 'Tiến độ', from: `${d.progress ?? 0}%`, to: `${target}%` }); }
     if (w.delayReason !== undefined && w.delayReason !== (d.delayReason ?? '')) { update.delayReason = w.delayReason; changes.push({ field: 'delayReason', label: 'Lý do chậm tiến độ', from: d.delayReason || '—', to: w.delayReason || '—' }); }
     if (w.checklist) {
       const before = JSON.stringify(d.checklist ?? []), after = JSON.stringify(w.checklist);

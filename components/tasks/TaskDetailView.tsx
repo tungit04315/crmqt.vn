@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ExternalLink, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { checklistProgress } from '@/lib/task-core';
 import { Alert, FormFooter, L, area, inp } from '@/components/ui/form';
 import { Field, Section } from '@/components/ui/Info';
 import Timeline from '@/components/ui/HistoryTimeline';
@@ -77,15 +78,16 @@ export default function TaskDetailView({ id }: { id: string }) {
 function WorkCard({ t, canWork, onSaved }: { t: TaskDto; canWork: boolean; onSaved: () => void }) {
   const [progress, setProgress] = useState(t.progress), [delay, setDelay] = useState(t.delayReason), [items, setItems] = useState<ChecklistItem[]>(t.checklist), [text, setText] = useState('');
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const done = items.filter(i => i.done).length;
+  const done = items.filter(i => i.done).length, auto = checklistProgress(items), shown = auto ?? progress;
   async function save() {
     setBusy(true); setErr('');
-    try { await api(`/api/tasks/${t.id}/work`, { method: 'POST', json: { version: t.version, progress, delayReason: delay, checklist: items } }); notify.success('Đã lưu tiến độ và checklist.'); onSaved(); } catch (e) { const m = errMsg(e); setErr(m); notify.error(m, 'Lưu tiến độ thất bại'); setBusy(false); }
+    try { await api(`/api/tasks/${t.id}/work`, { method: 'POST', json: { version: t.version, progress: shown, delayReason: delay, checklist: items } }); notify.success('Đã lưu tiến độ và checklist.'); onSaved(); } catch (e) { const m = errMsg(e); setErr(m); notify.error(m, 'Lưu tiến độ thất bại'); setBusy(false); }
   }
   const add = () => { const v = text.trim(); if (!v) return; setItems(l => [...l, { id: Math.random().toString(36).slice(2, 10), text: v, done: false }]); setText(''); };
   return (<Section title={`Tiến độ & checklist${items.length ? ` (${done}/${items.length})` : ''}`}>
     {err && <Alert>{err}</Alert>}
-    <div className="mb-3 flex items-center gap-3"><input type="range" min={0} max={100} step={5} disabled={!canWork} value={progress} onChange={e => setProgress(Number(e.target.value))} className="flex-1" aria-label="Tiến độ" /><b className="w-12 text-right text-sm">{progress}%</b></div>
+    <div className="mb-3"><div className="flex items-center gap-3"><input type="range" min={0} max={100} step={auto === null ? 5 : 1} disabled={!canWork || auto !== null} value={shown} onChange={e => setProgress(Number(e.target.value))} className="flex-1 disabled:cursor-not-allowed" aria-label="Tiến độ" /><b className="w-12 text-right text-sm">{shown}%</b></div>
+      {auto !== null && <p className="mt-1 text-xs text-slate-500">Tiến độ tự tính theo checklist ({done}/{items.length} mục đã hoàn thành){done === items.length ? '. Hoàn thành công việc để đạt 100%.' : '.'}</p>}</div>
     <ul className="space-y-1">{items.map(i => <li key={i.id} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!canWork} checked={i.done} onChange={() => setItems(l => l.map(x => (x.id === i.id ? { ...x, done: !x.done } : x)))} />
       <span className={`flex-1 ${i.done ? 'text-slate-400 line-through' : ''}`}>{i.text}</span>{canWork && <button onClick={() => setItems(l => l.filter(x => x.id !== i.id))} className="text-xs text-red-500">Xóa</button>}</li>)}
       {!items.length && <li className="text-sm text-slate-400">Chưa có checklist.</li>}</ul>

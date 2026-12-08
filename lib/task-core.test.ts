@@ -206,3 +206,12 @@ describe('xuất CSV', () => {
     assert.ok(csv.includes(`"'=HYPERLINK`) && csv.includes(`"'+cmd"`) && csv.includes(`"'@x"`));
   });
 });
+
+import { checklistProgress as _cp } from './task-core';
+describe('checklistProgress', () => {
+  it('tính theo số mục đã tick, làm tròn, tối đa 99, rỗng → null', () => {
+    assert.equal(_cp([]), null); assert.equal(_cp(undefined), null);
+    const mk = (n: number, d: number) => Array.from({ length: n }, (_, i) => ({ done: i < d }));
+    assert.equal(_cp(mk(15, 0)), 0); assert.equal(_cp(mk(15, 3)), 20); assert.equal(_cp(mk(15, 8)), 53); assert.equal(_cp(mk(15, 15)), 99); assert.equal(_cp(mk(3, 1)), 33);
+  });
+});

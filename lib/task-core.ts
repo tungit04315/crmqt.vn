@@ -198,13 +198,14 @@ export function parseTaskInput(raw: unknown, cfg: TaskConfig): R<TaskInput> {
   if (startAt !== null && deadlineAt !== null && deadlineAt < startAt) return { ok: false, error: 'Deadline không được nhỏ hơn ngày bắt đầu.' };
   const est = b.estimatedMinutes === undefined || b.estimatedMinutes === null || b.estimatedMinutes === '' ? null : Number(b.estimatedMinutes);
   if (est !== null && (!Number.isInteger(est) || est < 0 || est > 100_000)) return { ok: false, error: 'Thời lượng dự kiến (phút) không hợp lệ.' };
-  const progress = b.progress === undefined || b.progress === '' ? 0 : Number(b.progress);
+  let progress = b.progress === undefined || b.progress === '' ? 0 : Number(b.progress);
   if (!Number.isInteger(progress) || progress < 0 || progress > 100) return { ok: false, error: 'Tiến độ phải từ 0 đến 100.' };
   const status = str(b.status) || firstOfGroup(cfg, 'todo')!.key, def = statusDef(cfg, status);
   if (!def || !def.active) return { ok: false, error: 'Trạng thái không hợp lệ.' };
   if (isTerminal(def.group)) return { ok: false, error: 'Không tạo công việc ở trạng thái hoàn thành / hủy.' };
   const cl = Array.isArray(b.checklist) ? (b.checklist as unknown[]).map(x => str(typeof x === 'object' && x ? (x as Record<string, unknown>).text : x)).filter(Boolean) : [];
   if (cl.length > 50 || cl.some(t => t.length > 200)) return { ok: false, error: 'Checklist tối đa 50 mục, mỗi mục tối đa 200 ký tự.' };
+  if (cl.length) progress = 0; // có checklist → tiến độ tự tính theo số mục đã tick (mới tạo: chưa tick mục nào)
   const rawLinks = Array.isArray(b.links) ? (b.links as unknown[]) : [], links: TaskInput['links'] = [];
   if (rawLinks.length > 20) return { ok: false, error: 'Tối đa 20 liên kết đính kèm.' };
   for (const x of rawLinks) { const l = parseLink(x); if (!l.ok) return l; links.push(l.value); }
@@ -226,6 +227,11 @@ export function parseStatusChange(raw: unknown, cfg: TaskConfig): R<StatusInput>
   if (note.length > 500 || delayReason.length > 500) return { ok: false, error: 'Ghi chú và lý do tối đa 500 ký tự.' };
   if (result.length > 2000) return { ok: false, error: 'Kết quả tối đa 2000 ký tự.' };
   return { ok: true, value: { to, result: def.group === 'done' ? result : '', note, delayReason } };
+}
+/** Tiến độ tự tính từ checklist: số mục đã tick ÷ tổng số mục (làm tròn). Không có checklist → null (kéo tay). Tối đa 99% — chỉ trạng thái hoàn thành mới là 100%. */
+export function checklistProgress(items: { done: boolean }[] | null | undefined): number | null {
+  if (!items || !items.length) return null;
+  return Math.min(99, Math.round((items.filter(i => i.done).length / items.length) * 100));
 }
 export interface WorkInput { progress?: number; delayReason?: string; checklist?: { id: string; text: string; done: boolean }[] }
 export function parseWork(raw: unknown): R<WorkInput> {
