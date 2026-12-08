@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ExternalLink, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { checklistProgress } from '@/lib/task-core';
+import { checklistProgress, progressColor } from '@/lib/task-core';
 import { Alert, FormFooter, L, area, inp } from '@/components/ui/form';
 import { Field, Section } from '@/components/ui/Info';
 import Timeline from '@/components/ui/HistoryTimeline';
@@ -86,7 +86,11 @@ function WorkCard({ t, canWork, onSaved }: { t: TaskDto; canWork: boolean; onSav
   const add = () => { const v = text.trim(); if (!v) return; setItems(l => [...l, { id: Math.random().toString(36).slice(2, 10), text: v, done: false }]); setText(''); };
   return (<Section title={`Tiến độ & checklist${items.length ? ` (${done}/${items.length})` : ''}`}>
     {err && <Alert>{err}</Alert>}
-    <div className="mb-3"><div className="flex items-center gap-3"><input type="range" min={0} max={100} step={auto === null ? 5 : 1} disabled={!canWork || auto !== null} value={shown} onChange={e => setProgress(Number(e.target.value))} className="flex-1 disabled:cursor-not-allowed" aria-label="Tiến độ" /><b className="w-12 text-right text-sm">{shown}%</b></div>
+    <div className="mb-3"><div className="flex items-center gap-3">
+      {auto !== null
+        ? <div role="progressbar" aria-label="Tiến độ" aria-valuemin={0} aria-valuemax={100} aria-valuenow={shown} className="h-3 flex-1 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${shown}%`, backgroundColor: progressColor(shown) }} /></div>
+        : <input type="range" min={0} max={100} step={5} disabled={!canWork} value={shown} onChange={e => setProgress(Number(e.target.value))} className="flex-1" style={{ accentColor: progressColor(shown) }} aria-label="Tiến độ" />}
+      <b className="w-12 text-right text-sm" style={{ color: progressColor(shown) }}>{shown}%</b></div>
       {auto !== null && <p className="mt-1 text-xs text-slate-500">Tiến độ tự tính theo checklist ({done}/{items.length} mục đã hoàn thành){done === items.length ? '. Hoàn thành công việc để đạt 100%.' : '.'}</p>}</div>
     <ul className="space-y-1">{items.map(i => <li key={i.id} className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!canWork} checked={i.done} onChange={() => setItems(l => l.map(x => (x.id === i.id ? { ...x, done: !x.done } : x)))} />
       <span className={`flex-1 ${i.done ? 'text-slate-400 line-through' : ''}`}>{i.text}</span>{canWork && <button onClick={() => setItems(l => l.filter(x => x.id !== i.id))} className="text-xs text-red-500">Xóa</button>}</li>)}

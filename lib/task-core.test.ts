@@ -215,3 +215,11 @@ describe('checklistProgress', () => {
     assert.equal(_cp(mk(15, 0)), 0); assert.equal(_cp(mk(15, 3)), 20); assert.equal(_cp(mk(15, 8)), 53); assert.equal(_cp(mk(15, 15)), 99); assert.equal(_cp(mk(3, 1)), 33);
   });
 });
+
+import { progressColor as _pc } from './task-core';
+describe('progressColor', () => {
+  it('0% đỏ, 50% vàng, 100% xanh lá; ngoài khoảng được kẹp', () => {
+    assert.equal(_pc(0), 'hsl(0 78% 42%)'); assert.equal(_pc(50), 'hsl(60 78% 42%)'); assert.equal(_pc(100), 'hsl(120 78% 42%)');
+    assert.equal(_pc(-5), _pc(0)); assert.equal(_pc(150), _pc(100)); assert.equal(_pc(NaN), _pc(0));
+  });
+});

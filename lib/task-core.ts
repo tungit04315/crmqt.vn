@@ -233,6 +233,11 @@ export function checklistProgress(items: { done: boolean }[] | null | undefined)
   if (!items || !items.length) return null;
   return Math.min(99, Math.round((items.filter(i => i.done).length / items.length) * 100));
 }
+/** Màu thanh tiến độ chuyển mượt từ đỏ (0%) qua cam, vàng đến xanh lá (100%): sắc độ HSL = % × 1,2 (0° đỏ → 120° xanh lá). */
+export function progressColor(pct: number): string {
+  const p = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
+  return `hsl(${Math.round(p * 1.2)} 78% 42%)`;
+}
 export interface WorkInput { progress?: number; delayReason?: string; checklist?: { id: string; text: string; done: boolean }[] }
 export function parseWork(raw: unknown): R<WorkInput> {
   const b = obj(raw), out: WorkInput = {};
