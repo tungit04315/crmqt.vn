@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seoInstallments } from './payment';
-import { parseDocContract, suggestContractNumber, initialsOf, webAmounts, seoSchedule, contractNumberPrefix, nextContractSeq, hasPlaceholderNumber } from './model';
+import { parseDocContract, suggestContractNumber, initialsOf, webAmounts, seoSchedule, contractNumberPrefix, randomContractTail, hasPlaceholderNumber } from './model';
 
 const A = { companyName: 'CT A', taxCode: '01', address: 'HN', representativeName: 'Nguyễn Xuân Đàm', representativePosition: 'GĐ', phone: '09', email: 'a@a.vn' };
 const B = { companyName: 'CT B', taxCode: '02', address: 'HCM', representativeName: 'Lê B', representativePosition: 'GĐ', hotline: '19', email: 'b@b.vn', bankAccount: '1', bankName: 'VCB', bankHolder: 'CT B' };
@@ -11,9 +11,9 @@ const seo = { ...common, content: { contractValue: 10000000, vatIncluded: 'exclu
 const tick = { ...common, content: { fanpageName: 'FP', fanpageUrl: 'facebook.com/fp', serviceFee: 10000000 } };
 
 test('số hợp đồng gợi ý', () => {
-  assert.equal(initialsOf('Nguyễn Xuân Đàm'), 'NXĐ');
-  assert.equal(suggestContractNumber('web', '2026-03-20', 'Nguyễn Xuân Đàm'), '200326NXĐ/HĐTK-WEB/....');
-  assert.equal(suggestContractNumber('tick', '2026-03-20', '', 3), '200326KH/HĐDV-FB/03');
+  assert.equal(initialsOf('Nguyễn Xuân Đàm'), 'NXD');
+  assert.equal(suggestContractNumber('web', '2026-03-20', 'Nguyễn Xuân Đàm'), '200326NXD/HĐTK-WEB/....');
+  assert.equal(suggestContractNumber('tick', '2026-03-20', '', '48271'), '200326KH/HĐDV-FB/48271');
   assert.equal(suggestContractNumber('seo', 'bad', 'A'), '');
 });
 test('tính tiền', () => {
@@ -73,14 +73,13 @@ test('seo: hợp đồng cũ (dot1/dot2) vẫn có lịch 3 đợt', () => {
   const rows = seoSchedule(10000000, seoInstallments({ dot1Percent: 40, dot2Percent: 30, dot2Milestone: 'm' })); assert.equal(rows.length, 3); assert.equal(rows[2].amount, 3000000);
 });
 
-test('nextContractSeq / prefix / placeholder', () => {
+test('randomContractTail / prefix / placeholder', () => {
   const p = contractNumberPrefix('seo', '2026-12-10', 'Trần Như Ý');
-  assert.equal(p, '101226TNÝ/HĐTK-SEO');
-  assert.equal(nextContractSeq(p, []), 1);
-  assert.equal(nextContractSeq(p, [p]), 2);
-  assert.equal(nextContractSeq(p, [`${p}/01`, `${p}/03`, '101226TNÝ/HĐTK-WEB/09']), 4);
-  assert.equal(suggestContractNumber('seo', '2026-12-10', 'Trần Như Ý', 2), '101226TNÝ/HĐTK-SEO/02');
+  assert.equal(p, '101226TNY/HĐTK-SEO');
+  assert.match(randomContractTail(p, []), /^[1-9]\d{4}$/);
+  assert.equal(randomContractTail(p, [`${p}/10000`], (() => { const q = [0, 0.00002]; return () => q.shift() ?? 0.5; })()), '10001');
+  assert.equal(suggestContractNumber('seo', '2026-12-10', 'Trần Như Ý', '48271'), '101226TNY/HĐTK-SEO/48271');
+  assert.equal(initialsOf('Đặng Văn Ơn'), 'DVO');
   assert.equal(hasPlaceholderNumber('101226KH/HĐTK-SEO/....'), true);
-  assert.equal(hasPlaceholderNumber('101226KH/HĐTK-SEO/'), true);
-  assert.equal(hasPlaceholderNumber('101226KH/HĐTK-SEO/02'), false);
+  assert.equal(hasPlaceholderNumber('101226KH/HĐTK-SEO/48271'), false);
 });

@@ -23,25 +23,23 @@ export const webAmounts = (value: number, vatPercent: number) => {
 export { seoSchedule } from './payment';
 
 // ---------- Số hợp đồng: ddMMyy + chữ cái đầu tên người đại diện Bên A + /mã loại/.... (người dùng được sửa tay) ----------
-export const initialsOf = (name: string) => (name || '').trim().split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase()).join('');
-export function suggestContractNumber(kind: ContractKind, signDate: string, representativeName: string, seq?: number): string {
+const stripVi = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+export const initialsOf = (name: string) => stripVi((name || '').trim()).split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase()).filter(ch => /[A-Z0-9]/.test(ch)).join('');
+export function suggestContractNumber(kind: ContractKind, signDate: string, representativeName: string, tail?: string | number): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(signDate); if (!m) return '';
-  const tail = seq ? String(seq).padStart(2, '0') : '....';
-  return `${m[3]}${m[2]}${m[1].slice(2)}${initialsOf(representativeName) || 'KH'}/${KIND_CODE[kind]}/${tail}`;
+  const t = tail ? String(tail) : '....';
+  return `${m[3]}${m[2]}${m[1].slice(2)}${initialsOf(representativeName) || 'KH'}/${KIND_CODE[kind]}/${t}`;
 }
 
 /** Phần đầu của số hợp đồng (không gồm số thứ tự): ddMMyy + chữ cái đầu + /mã loại. */
 export function contractNumberPrefix(kind: ContractKind, signDate: string, representativeName: string): string {
   const full = suggestContractNumber(kind, signDate, representativeName); return full ? full.replace(/\/\.\.\.\.$/, '') : '';
 }
-/** Số thứ tự kế tiếp cho một prefix, dựa trên các số hợp đồng đã có (số không có đuôi được tính là 01). */
-export function nextContractSeq(prefix: string, existing: string[]): number {
-  const p = prefix.toLowerCase(); let max = 0;
-  for (const raw of existing) {
-    const n = raw.trim().toLowerCase(); if (n === p) { max = Math.max(max, 1); continue; }
-    if (!n.startsWith(`${p}/`)) continue; const tail = n.slice(p.length + 1); if (/^\d{1,4}$/.test(tail)) max = Math.max(max, Number(tail));
-  }
-  return max + 1;
+/** Đuôi ngẫu nhiên 5 chữ số (10000–99999), không trùng các số hợp đồng đã dùng cùng prefix. */
+export function randomContractTail(prefix: string, existing: string[], rnd: () => number = Math.random): string {
+  const p = `${prefix.toLowerCase()}/`, used = new Set(existing.map(x => x.trim().toLowerCase()).filter(x => x.startsWith(p)).map(x => x.slice(p.length)));
+  for (let i = 0; i < 50; i++) { const t = String(10000 + Math.floor(rnd() * 90000)); if (!used.has(t)) return t; }
+  throw new Error('Không tạo được số hợp đồng mới, vui lòng nhập tay.');
 }
 export const hasPlaceholderNumber = (n: string) => /\.{2,}|…/.test(n) || /\/\s*$/.test(n);
 
