@@ -33,6 +33,16 @@ export default function ContractDetailView() {
   const [tab, setTab] = useState<Tab>('overview'); const [dlg, setDlg] = useState<Dialog | null>(null);
   const load = useCallback(() => api<ContractDetail>(`/api/contracts/${id}`).then(setD).catch(e => setErr(errMsg(e, 'Không tải được hợp đồng.'))), [id]);
   useEffect(() => { load(); }, [load]);
+  const [spin, setSpin] = useState(false);
+  const status = d?.contract.status;
+  // Tự cập nhật: khi đang chờ ký thì hỏi lại mỗi 8 giây và khi quay lại tab, để thấy ngay khách đã ký.
+  useEffect(() => {
+    if (!status || !['pending_approval', 'pending_signature'].includes(status)) return;
+    const quiet = () => { if (document.visibilityState === 'visible') api<ContractDetail>(`/api/contracts/${id}`).then(setD).catch(() => undefined); };
+    const t = setInterval(quiet, 8000);
+    document.addEventListener('visibilitychange', quiet);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', quiet); };
+  }, [id, status]);
   if (err && !d) return <div className="space-y-2"><p className="text-sm text-red-500">{err}</p><Link href="/contracts" className="text-sm text-blue-600 underline">Về danh sách hợp đồng</Link></div>;
   if (!d) return <p className="text-sm text-slate-500">Đang tải…</p>;
   const c = d.contract, can = d.can, post = (path: string, json: unknown) => api(`/api/contracts/${id}${path}`, { method: 'POST', json });
@@ -71,6 +81,7 @@ export default function ContractDetailView() {
     <div className="flex flex-wrap items-start justify-between gap-3"><div><Link href="/contracts" className="text-xs text-slate-500 hover:underline">← Hợp đồng</Link>
       <h1 className="text-2xl font-bold text-slate-900">{c.code} · {c.title}</h1><div className="mt-1"><CStatusBadge s={c.effectiveStatus} /></div></div>
       <div className="flex flex-wrap gap-2">
+        <button disabled={spin} onClick={() => { setSpin(true); load().finally(() => setSpin(false)); }} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`} title="Tải lại dữ liệu hợp đồng">{spin ? 'Đang tải…' : '↻ Làm mới'}</button>
         {d.doc && <button disabled={busy} onClick={() => setPreview(true)} className={`${btn} border border-blue-200 text-blue-700 hover:bg-blue-50`}>Xem trước</button>}
         {d.doc && <button disabled={busy} onClick={() => { setErr(null); download(`/api/contracts/${id}/pdf`, `${c.contractNumber || c.code}.pdf`).then(() => notify.success('Đã tải PDF hợp đồng.', 'Tải PDF thành công')).catch(e => { const m = errMsg(e, 'Không tạo được PDF.'); setErr(m); notify.error(m, 'Tải PDF thất bại'); }); }} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Tải PDF</button>}
         {can.edit && <Link href={`/contracts/${id}/edit`} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Chỉnh sửa</Link>}
