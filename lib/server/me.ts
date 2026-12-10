@@ -19,7 +19,7 @@ async function myStats(c: Ctx, nowMs: number) {
   let open = 0, overdue = 0, doneThisMonth = 0;
   for (const s of snap.docs) {
     const d = s.data(); if (d.deletedAt) continue;
-    if (isTerminal(d.statusGroup as StatusGroup)) { if (d.statusGroup === 'done' && (d.completedAt as Timestamp | null)?.toMillis() >= monthStart) doneThisMonth++; continue; }
+    if (isTerminal(d.statusGroup as StatusGroup)) { if (d.statusGroup === 'done' && ((d.completedAt as Timestamp | null)?.toMillis() ?? 0) >= monthStart) doneThisMonth++; continue; }
     open++; const dl = (d.deadlineAt as Timestamp | null)?.toMillis(); if (dl !== undefined && dl < nowMs) overdue++;
   }
   return { open, overdue, doneThisMonth, truncated: snap.size >= 500 };
