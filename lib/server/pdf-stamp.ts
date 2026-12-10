@@ -5,7 +5,7 @@ import { PDFDocument, rgb, StandardFonts, type PDFFont } from 'pdf-lib';
 
 export const sha256Hex = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
-export interface SigPos { page: number; x: number; y: number; width: number; height: number } // page: 1-based; (x, y) góc TRÁI-TRÊN theo hệ toạ độ pdfmake (gốc ở góc trên trái, đơn vị pt)
+export interface SigPos { page: number; x: number; y: number; width: number; height: number; evidenceGap?: number } // evidenceGap: khoảng cách (pt) từ ĐÁY khung ảnh tới ĐỈNH khối chữ xác thực (bản mới: dưới dòng tên; thiếu = bản cũ, 9pt). page: 1-based; (x, y) góc TRÁI-TRÊN theo hệ toạ độ pdfmake (gốc ở góc trên trái, đơn vị pt)
 export interface StampInfo { signerName: string; signedAtText: string; method: string; verification: string }
 
 const stripVi = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
@@ -36,7 +36,7 @@ export async function stampSignature(pdf: Uint8Array, image: Uint8Array, pos: Si
   const cx = pos.x + pos.width / 2, topY = H - pos.y; // đổi sang hệ toạ độ pdf-lib (gốc dưới-trái)
   page.drawImage(img, { x: cx - w / 2, y: topY - pos.height + (pos.height - h) / 2, width: w, height: h });
   const lines = [`${t('Ký bởi')}: ${t(info.signerName)}`, `${t('Thời gian')}: ${t(info.signedAtText)}`, `${t('Hình thức')}: ${t(info.method)}`, t(info.verification)];
-  let y = topY - pos.height - 9;
+  let y = topY - pos.height - (pos.evidenceGap ?? 9) - 5.5; // 5,5 ≈ độ cao chữ 6,5pt trên đường cơ sở
   for (const l of lines) { const size = 6.5; page.drawText(l, { x: cx - Math.min(font.widthOfTextAtSize(l, size), 230) / 2, y, size, font, color: rgb(0.2, 0.2, 0.2), maxWidth: 230 }); y -= 8; }
   doc.setModificationDate(new Date());
   return doc.save({ useObjectStreams: false });

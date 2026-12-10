@@ -60,3 +60,19 @@ test('web & tick: mặc định như cũ; 1 đợt chỉ ghi 100%; nhiều đợ
   assert.ok(tick().includes('tương ứng 100% giá trị Hợp đồng ngay sau khi Hợp đồng có hiệu lực'));
   const t2 = tick([{ percent: 50, condition: 'x' }, { percent: 50, condition: 'y' }]); assert.ok(t2.includes('thành 02 đợt') && t2.includes('Đợt 2: 50% y (5.400.000 VNĐ).'));
 });
+
+// Khối chữ ký: tên người ký phải kèm khoảng trống phía dưới để phần đóng dấu xác thực (pdf-stamp) nằm DƯỚI tên, không đè lên.
+import { SIG_LAYOUT, SIG_ID } from './pdf-defs';
+function findSig(o: unknown): unknown { if (!o || typeof o !== 'object') return null; if ((o as { id?: string }).id === SIG_ID) return o; for (const v of Object.values(o as object)) { const r = findSig(v); if (r) return r; } return null; }
+const nameMargins = (o: unknown, name: string): number[][] => { const out: number[][] = []; const walk = (x: unknown) => { if (!x || typeof x !== 'object') return; const n = x as { text?: unknown; margin?: number[] }; if (n.text === name && n.margin) out.push(n.margin); for (const v of Object.values(x as object)) walk(v); }; walk(o); return out; };
+const webC = { contractValue: 10800000, vatPercent: 8, demoDays: 7, acceptanceDays: 3, domainNote: 'x', hostingNote: 'y', extraServicesNote: 'z' };
+test('khối chữ ký chừa chỗ dưới tên ở cả 3 mẫu', () => {
+  const defs = [
+    buildWebDocDefinition({ ...base, kind: 'web', content: webC }),
+    buildTickDocDefinition({ ...base, kind: 'tick', content: { serviceFee: 10000000, vatPercent: 8, fanpageName: 'FP' } }),
+  ];
+  for (const d of defs) {
+    const sig = findSig(d); assert.ok(sig, 'có khối SIG_ID');
+    for (const n of ['NGUYỄN VĂN AN', 'TRẦN THỊ BÌNH']) { const m = nameMargins(sig, n); assert.ok(m.length === 1 && m[0][3] === SIG_LAYOUT.evidenceReserve, `tên ${n} có margin dưới = evidenceReserve`); }
+  }
+});

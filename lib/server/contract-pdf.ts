@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSeoDocDefinition, buildTickDocDefinition, buildWebDocDefinition, PAGE, SIG_ID } from '../contract-doc/pdf-defs';
+import { buildSeoDocDefinition, buildTickDocDefinition, buildWebDocDefinition, PAGE, SIG_ID, SIG_LAYOUT } from '../contract-doc/pdf-defs';
 import type { ContractDocData, DocDef } from '../contract-doc/types';
 import type { SigPos } from './pdf-stamp';
 
@@ -15,7 +15,7 @@ export const SIG_BOX = { offsetTop: { web: 18, seo: 18, tick: 30 }, height: { we
 /** Khung chữ ký của Bên A (cột trái) và Bên B (cột phải), cùng độ lệch/kích thước. */
 export function sigPosition(kind: ContractDocData['kind'], start: { pageNumber: number; left: number; top: number }, side: 'A' | 'B' = 'A'): SigPos {
   const colW = (PAGE.width - PAGE.marginLeft - PAGE.marginRight) / 2, cx = PAGE.marginLeft + colW * (side === 'A' ? 0.5 : 1.5);
-  return { page: start.pageNumber, x: cx - SIG_BOX.width / 2, y: start.top + SIG_BOX.offsetTop[kind], width: SIG_BOX.width, height: SIG_BOX.height[kind] };
+  return { page: start.pageNumber, x: cx - SIG_BOX.width / 2, y: start.top + SIG_BOX.offsetTop[kind], width: SIG_BOX.width, height: SIG_BOX.height[kind], evidenceGap: SIG_LAYOUT.nameBelowBox[kind] + SIG_LAYOUT.evidenceGap };
 }
 
 type FontSet = Record<string, Record<'normal' | 'bold' | 'italics' | 'bolditalics', string>>;

@@ -11,6 +11,11 @@ export const SIG_ID = 'sig-block';
 export const PAGE = { width: 595.28, height: 841.89, marginLeft: 71, marginRight: 57 } as const;
 import type { DocDef, Feature, SeoData, TickData, WebData } from './types';
 
+/** Bố cục khối chữ ký (pt). Phần đóng dấu xác thực (lib/server/pdf-stamp.ts) được vẽ NGAY DƯỚI dòng tên in sẵn, trong khoảng trống `evidenceReserve` do bố cục chừa lại,
+ *  nên không còn đè lên tên người ký. `nameBelowBox` = khoảng cách từ đáy khung ảnh chữ ký tới đáy dòng tên (Roboto 11pt đậm, lineHeight 1.15):
+ *  tick: 14,82 (tiêu đề) + 2 + 12,13 (ghi chú 9pt) + 56 + 14,82 (tên) − (30 + 52) ≈ 17,8; web/seo: 2 + 14,82 + 40 + 2 + 2 + 14,82 − (18 + 36) ≈ 21,6. Đổi cỡ chữ/lề ở khối chữ ký thì phải chỉnh lại các số này. */
+export const SIG_LAYOUT = { nameBelowBox: { web: 21.7, seo: 21.7, tick: 17.9 }, evidenceGap: 4, evidenceReserve: 54 } as const;
+
 
 // ---------- Helper dựng nội dung theo định dạng của pdfmake ----------
 function para(text: string, opts: { bold?: boolean; italic?: boolean; align?: string; marginTop?: number; marginBottom?: number } = {}) {
@@ -234,8 +239,8 @@ export function buildWebDocDefinition(data: WebData): DocDef {
               { text: "ĐẠI DIỆN BÊN B", bold: true, alignment: "center", margin: [0, 0, 0, 40] },
             ],
             [
-              { text: partyA.representativeName.toUpperCase(), bold: true, alignment: "center" },
-              { text: partyB.representativeName.toUpperCase(), bold: true, alignment: "center" },
+              { text: partyA.representativeName.toUpperCase(), bold: true, alignment: "center", margin: [0, 0, 0, SIG_LAYOUT.evidenceReserve] },
+              { text: partyB.representativeName.toUpperCase(), bold: true, alignment: "center", margin: [0, 0, 0, SIG_LAYOUT.evidenceReserve] },
             ],
           ],
         },
@@ -486,8 +491,8 @@ export function buildSeoDocDefinition(data: SeoData): DocDef {
               { text: "ĐẠI DIỆN BÊN B", bold: true, alignment: "center", margin: [0, 0, 0, 40] },
             ],
             [
-              { text: partyA.representativeName.toUpperCase(), bold: true, alignment: "center" },
-              { text: partyB.representativeName.toUpperCase(), bold: true, alignment: "center" },
+              { text: partyA.representativeName.toUpperCase(), bold: true, alignment: "center", margin: [0, 0, 0, SIG_LAYOUT.evidenceReserve] },
+              { text: partyB.representativeName.toUpperCase(), bold: true, alignment: "center", margin: [0, 0, 0, SIG_LAYOUT.evidenceReserve] },
             ],
           ],
         },
@@ -547,7 +552,7 @@ function tickBlockToPdf(block: Block, data: TickData) {
         stack: [
           { text: title, bold: true, alignment: "center" },
           { text: "(Ký, ghi rõ họ tên, đóng dấu)", italics: true, fontSize: 9, alignment: "center", margin: [0, 2, 0, 56] },
-          { text: name, bold: true, alignment: "center" },
+          { text: name, bold: true, alignment: "center", margin: [0, 0, 0, SIG_LAYOUT.evidenceReserve] },
         ],
       });
       return { id: SIG_ID, margin: [0, 24, 0, 0], unbreakable: true, columns: [col("ĐẠI DIỆN BÊN A", names.a), col("ĐẠI DIỆN BÊN B", names.b)] };

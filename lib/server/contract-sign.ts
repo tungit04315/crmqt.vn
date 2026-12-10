@@ -34,6 +34,10 @@ export const docHashOf = (doc: unknown) => sha256(stableStringify(doc));
 export const hashToken = (token: string) => sha256(`signing-token:${token}`);
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const ms = (t: unknown) => (t && typeof (t as Timestamp).toMillis === 'function' ? (t as Timestamp).toMillis() : null);
+/** Phiên bản bố cục khối chữ ký: đổi số này để hợp đồng gửi lại được dựng lại theo bố cục mới thay vì dùng tệp cũ. */
+export const LAYOUT_VER = 'l2';
+/** Mã băm rút gọn để in dưới chữ ký: 8 ký tự đầu … 8 ký tự cuối (mã đầy đủ 64 ký tự lưu trong hệ thống). */
+export const shortHash = (h: string) => (h.length > 20 ? `${h.slice(0, 8)}…${h.slice(-8)}` : h);
 const senderOf = (d: CDoc): Sender => { const b = d.doc!.partyB; return { name: b.companyName, address: b.address, hotline: b.hotline, email: b.email }; };
 
 interface SigningState { status: 'sent' | 'signed' | 'revoked'; tokenHash: string; docHash: string; fileId: string; sentAt: Timestamp; expiresAt: Timestamp; sentCount: number; signerName: string; signerEmail: string; signedAt?: Timestamp | null; signedBy?: string | null; signedFileId?: string | null; signatureFileId?: string | null; method?: string; signedSha256?: string }
@@ -65,7 +69,7 @@ export async function sendForSignature(c: Ctx, id: string, raw: unknown) {
   const partyB = await loadPartySignature(c.orgId);
   if (!partyB) throw new HttpError(422, 'partyb-signature-missing', 'Chưa có chữ ký/con dấu Bên B. Giám đốc vào Cài đặt → Thông tin doanh nghiệp để tải ảnh chữ ký lên trước khi gửi hợp đồng.');
   // PDF gốc (đã đóng dấu Bên B): một tệp bất biến cho mỗi (nội dung × ảnh Bên B) — gửi lại dùng đúng tệp khách đã/sẽ đọc
-  const docHash = docHashOf(d.doc), fileId = `${id}_${docHash.slice(0, 16)}_${partyB.sha256.slice(0, 8)}`;
+  const docHash = docHashOf(d.doc), fileId = `${id}_${docHash.slice(0, 16)}_${partyB.sha256.slice(0, 8)}_${LAYOUT_VER}`;
   if (!(await fileMeta(fileId))) {
     let r: Awaited<ReturnType<typeof deps.render>>;
     try { r = await deps.render(d.doc); }
@@ -232,7 +236,7 @@ export async function signContract(token: string, body: unknown, who: PubCtx) {
   const img = parseSignatureImage(b.method, b.image), method = b.method as 'draw' | 'upload';
   const orig = await loadFile(t.fileId); if (!orig || !(orig.meta as { sigPos?: SigPos }).sigPos) throw new HttpError(500, 'file-missing', 'Không tìm thấy tệp hợp đồng gốc.');
   const now = deps.now(), s = d.signing!, signerName = s.signerName;
-  const info = { signerName, signedAtText: vnDateTime(now), method: method === 'draw' ? 'Ký bằng ngón tay (Canvas)' : 'Tải ảnh chữ ký', verification: `${cfg.otpRequired ? 'Xác thực OTP email' : 'Xác thực bằng liên kết riêng'} · SHA-256 bản gốc ${orig.meta.sha256.slice(0, 16)}` };
+  const info = { signerName, signedAtText: vnDateTime(now), method: method === 'draw' ? 'Ký bằng ngón tay (Canvas)' : 'Tải ảnh chữ ký', verification: `${cfg.otpRequired ? 'Xác thực OTP email' : 'Xác thực bằng liên kết riêng'} · SHA-256 bản gốc ${shortHash(orig.meta.sha256)}` };
   let signedBytes: Uint8Array;
   try { signedBytes = await deps.stamp(orig.bytes, img.bytes, (orig.meta as { sigPos: SigPos }).sigPos, info, await deps.font()); }
   catch (e) { console.error('[sign] stamp', e); throw new HttpError(500, 'stamp-failed', 'Không ghi được chữ ký vào PDF. Vui lòng thử lại.'); }
