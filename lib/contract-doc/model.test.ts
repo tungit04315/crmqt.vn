@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seoInstallments } from './payment';
-import { parseDocContract, suggestContractNumber, initialsOf, webAmounts, seoSchedule } from './model';
+import { parseDocContract, suggestContractNumber, initialsOf, webAmounts, seoSchedule, contractNumberPrefix, nextContractSeq, hasPlaceholderNumber } from './model';
 
 const A = { companyName: 'CT A', taxCode: '01', address: 'HN', representativeName: 'Nguyễn Xuân Đàm', representativePosition: 'GĐ', phone: '09', email: 'a@a.vn' };
 const B = { companyName: 'CT B', taxCode: '02', address: 'HCM', representativeName: 'Lê B', representativePosition: 'GĐ', hotline: '19', email: 'b@b.vn', bankAccount: '1', bankName: 'VCB', bankHolder: 'CT B' };
@@ -71,4 +71,16 @@ test('seo: 1 đợt 100%, đợt cuối tự là phần còn lại, từ chối 
 });
 test('seo: hợp đồng cũ (dot1/dot2) vẫn có lịch 3 đợt', () => {
   const rows = seoSchedule(10000000, seoInstallments({ dot1Percent: 40, dot2Percent: 30, dot2Milestone: 'm' })); assert.equal(rows.length, 3); assert.equal(rows[2].amount, 3000000);
+});
+
+test('nextContractSeq / prefix / placeholder', () => {
+  const p = contractNumberPrefix('seo', '2026-12-10', 'Trần Như Ý');
+  assert.equal(p, '101226TNÝ/HĐTK-SEO');
+  assert.equal(nextContractSeq(p, []), 1);
+  assert.equal(nextContractSeq(p, [p]), 2);
+  assert.equal(nextContractSeq(p, [`${p}/01`, `${p}/03`, '101226TNÝ/HĐTK-WEB/09']), 4);
+  assert.equal(suggestContractNumber('seo', '2026-12-10', 'Trần Như Ý', 2), '101226TNÝ/HĐTK-SEO/02');
+  assert.equal(hasPlaceholderNumber('101226KH/HĐTK-SEO/....'), true);
+  assert.equal(hasPlaceholderNumber('101226KH/HĐTK-SEO/'), true);
+  assert.equal(hasPlaceholderNumber('101226KH/HĐTK-SEO/02'), false);
 });

@@ -30,6 +30,21 @@ export function suggestContractNumber(kind: ContractKind, signDate: string, repr
   return `${m[3]}${m[2]}${m[1].slice(2)}${initialsOf(representativeName) || 'KH'}/${KIND_CODE[kind]}/${tail}`;
 }
 
+/** Phần đầu của số hợp đồng (không gồm số thứ tự): ddMMyy + chữ cái đầu + /mã loại. */
+export function contractNumberPrefix(kind: ContractKind, signDate: string, representativeName: string): string {
+  const full = suggestContractNumber(kind, signDate, representativeName); return full ? full.replace(/\/\.\.\.\.$/, '') : '';
+}
+/** Số thứ tự kế tiếp cho một prefix, dựa trên các số hợp đồng đã có (số không có đuôi được tính là 01). */
+export function nextContractSeq(prefix: string, existing: string[]): number {
+  const p = prefix.toLowerCase(); let max = 0;
+  for (const raw of existing) {
+    const n = raw.trim().toLowerCase(); if (n === p) { max = Math.max(max, 1); continue; }
+    if (!n.startsWith(`${p}/`)) continue; const tail = n.slice(p.length + 1); if (/^\d{1,4}$/.test(tail)) max = Math.max(max, Number(tail));
+  }
+  return max + 1;
+}
+export const hasPlaceholderNumber = (n: string) => /\.{2,}|…/.test(n) || /\/\s*$/.test(n);
+
 // ---------- Đọc dữ liệu thô ----------
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : {});
@@ -100,6 +115,7 @@ function parseDocContractRaw(kind: unknown, raw: unknown): (R<ParsedDoc> & { ste
   const err = (step: Step, m: string) => ({ ...fail(m), step });
   const contractNumber = s(b.contractNumber, 100), signDate = b.signDate, signPlace = s(b.signPlace, 100);
   if (!contractNumber) return err('info', 'Vui lòng nhập số hợp đồng.');
+  if (hasPlaceholderNumber(contractNumber)) return err('info', 'Số hợp đồng chưa hoàn chỉnh (còn dấu “....”). Bấm “Gợi ý lại” hoặc nhập số thứ tự.');
   if (!isDate(signDate)) return err('info', 'Vui lòng chọn ngày ký hợp đồng.');
   if (k === 'seo' && !signPlace) return err('info', 'Vui lòng nhập nơi ký hợp đồng.');
   const pa = parsePartyA(k, b.partyA); if (!pa.ok) return err('party-a', pa.error);

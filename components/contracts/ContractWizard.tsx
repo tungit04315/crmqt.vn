@@ -23,7 +23,7 @@ type Dict = Record<string, string>;
 interface Inst { percent: string; condition: string }
 const inst0 = (k: ContractKind): Inst[] => defaultInstallments(k).map(x => ({ percent: String(x.percent), condition: x.condition }));
 interface Feat { id: string; name: string; description: string; included: boolean; custom?: boolean }
-interface F { customerId: string; contactId: string; contractNumber: string; numberTouched: boolean; signDate: string; signPlace: string; partyA: Dict; partyB: Dict; content: Dict; features: Feat[]; installments: Inst[] }
+interface F { customerId: string; contactId: string; contractNumber: string; numberTouched: boolean; numberReset?: number; signDate: string; signPlace: string; partyA: Dict; partyB: Dict; content: Dict; features: Feat[]; installments: Inst[] }
 
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10); // ngày theo giờ Việt Nam
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
@@ -83,7 +83,16 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
   const delInst = (i: number) => patch(x => ({ ...x, installments: x.installments.length > 1 ? x.installments.filter((_, k) => k !== i) : x.installments }));
   const setC = (k: string, v: string) => patch(x => ({ ...x, content: { ...x.content, [k]: v } }));
   // số hợp đồng tự gợi ý theo ngày ký + người đại diện Bên A cho tới khi người dùng sửa tay
-  useEffect(() => { if (kind && f && !f.numberTouched) { const n = suggestContractNumber(kind, f.signDate, f.partyA.representativeName); if (n !== f.contractNumber) patch(x => ({ ...x, contractNumber: n })); } }); // eslint-disable-line react-hooks/exhaustive-deps
+  // số hợp đồng: gợi ý tạm ở máy, rồi hỏi server số thứ tự kế tiếp (đếm các số đã dùng) cho tới khi người dùng sửa tay
+  const sugKey = kind && f && !f.numberTouched ? `${kind}|${f.signDate}|${f.partyA.representativeName}|${f.numberReset ?? 0}` : '';
+  useEffect(() => {
+    if (!sugKey || !kind || !f) return;
+    const [, date, rep] = sugKey.split('|'); let live = true;
+    const local = suggestContractNumber(kind, date, rep); if (local && local !== f.contractNumber) patch(x => (x.numberTouched ? x : { ...x, contractNumber: local }));
+    if (!local) return;
+    const t = setTimeout(() => { api<{ number: string }>(`/api/contracts/next-number?kind=${kind}&signDate=${encodeURIComponent(date)}&rep=${encodeURIComponent(rep)}`).then(r => { if (live && r.number) patch(x => (x.numberTouched ? x : { ...x, contractNumber: r.number })); }).catch(() => undefined); }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [sugKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function pickCustomer(cid: string) {
     patch(x => ({ ...x, customerId: cid, contactId: '' })); if (!profile) return;
@@ -154,7 +163,7 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
       <L t="Ngày ký *"><input className={inp} type="date" value={f.signDate} onChange={e => patch(x => ({ ...x, signDate: e.target.value }))} /></L>
       {kind === 'seo' && <L t="Nơi ký *"><input className={inp} maxLength={100} value={f.signPlace} onChange={e => patch(x => ({ ...x, signPlace: e.target.value }))} /></L>}
       <L t="Số hợp đồng *" wide hint="Tự gợi ý: ngày ký + chữ cái đầu tên người đại diện + mã loại. Có thể sửa tay; hệ thống chặn số trùng."><div className="flex gap-2"><input className={inp} maxLength={100} value={f.contractNumber} onChange={e => patch(x => ({ ...x, contractNumber: e.target.value, numberTouched: true }))} />
-        <button type="button" className={`${btn} border border-slate-200`} onClick={() => patch(x => ({ ...x, numberTouched: false }))}>Gợi ý lại</button></div></L></Group>}
+        <button type="button" className={`${btn} border border-slate-200`} onClick={() => patch(x => ({ ...x, numberTouched: false, numberReset: (x.numberReset ?? 0) + 1 }))}>Gợi ý lại</button></div></L></Group>}
 
     {step === 'party-a' && party('A')}
     {step === 'party-b' && party('B')}

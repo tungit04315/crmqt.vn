@@ -13,7 +13,7 @@ import {
 } from '../contract-core';
 import type { AppendixDto, ContractDetail, ContractDto, ContractFlags, ContractHistoryDto, ContractListDto, ListKind, RecordDto, RequestDto, VersionDto } from '@/types/contract';
 import type { ContactInfo, CustomerInfo } from '@/types/quotation';
-import { endDateOfDoc, parseDocContract } from '../contract-doc/model';
+import { contractNumberPrefix, endDateOfDoc, nextContractSeq, parseDocContract, suggestContractNumber } from '../contract-doc/model';
 import type { ContractDocData, ContractKind, PartyB } from '../contract-doc/types';
 import { renderContractPdf } from './contract-pdf';
 import { getCompany } from './company';
@@ -166,6 +166,15 @@ export async function docDefaults(c: Ctx) {
   const s = (await adminDb().doc(`${COL.settings}/${c.orgId}`).get()).data(), co = await getCompany(c.orgId);
   const partyB: Partial<PartyB> = (s?.partyB as Partial<PartyB> | undefined) ?? { companyName: co?.name ?? '', taxCode: co?.taxCode ?? '', address: co?.address ?? '', hotline: co?.phone ?? '', email: co?.email ?? '', bankAccount: co?.bankAccount ?? '', bankName: co?.bankName ?? '', bankHolder: co?.bankHolder ?? '' };
   return { partyB };
+}
+/** Gợi ý số hợp đồng kế tiếp: ddMMyy + chữ cái đầu + /mã loại/NN, NN tăng dần theo các số đã dùng. */
+export async function nextDocNumber(c: Ctx, kind: string, signDate: string, rep: string) {
+  const a = actorOf(c); if (!ccan.create(a)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền tạo hợp đồng.');
+  if (kind !== 'web' && kind !== 'seo' && kind !== 'tick') throw new HttpError(400, 'invalid', 'Loại hợp đồng không hợp lệ.');
+  const prefix = contractNumberPrefix(kind, signDate, rep); if (!prefix) throw new HttpError(400, 'invalid', 'Ngày ký không hợp lệ.');
+  const snap = await adminDb().collection(COL.numbers).where('contractNumber', '>=', prefix).where('contractNumber', '<', `${prefix}0`).get();
+  const used = snap.docs.filter(d => d.data().organizationId === c.orgId).map(d => String(d.data().contractNumber ?? ''));
+  return { number: suggestContractNumber(kind, signDate, rep, nextContractSeq(prefix, used)) };
 }
 export async function createDocContract(c: Ctx, raw: unknown) {
   const a = actorOf(c); if (!ccan.create(a)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền tạo hợp đồng.');
