@@ -83,12 +83,18 @@ export function Pipeline({ data }: { data: { name: string; value: number; color:
 }
 
 const FEED_ICON = { customer: UserPlus, contract: FileSignature, payment: HandCoins, task: CheckCircle2 } as const;
+const FEED_TONE = {
+  customer: { chip: 'Khách hàng', icon: 'bg-violet-100 text-violet-600 ring-violet-200', label: 'text-violet-600', hover: 'hover:bg-violet-50/60' },
+  contract: { chip: 'Hợp đồng', icon: 'bg-blue-100 text-blue-600 ring-blue-200', label: 'text-blue-600', hover: 'hover:bg-blue-50/60' },
+  payment: { chip: 'Thu tiền', icon: 'bg-amber-100 text-amber-600 ring-amber-200', label: 'text-amber-600', hover: 'hover:bg-amber-50/60' },
+  task: { chip: 'Công việc', icon: 'bg-emerald-100 text-emerald-600 ring-emerald-200', label: 'text-emerald-600', hover: 'hover:bg-emerald-50/60' },
+} as const;
 const ago = (iso: string, nowMs: number) => { const m = Math.max(0, Math.round((nowMs - Date.parse(iso)) / 60000)); return m < 60 ? `${m} phút trước` : m < 1440 ? `${Math.floor(m / 60)} giờ trước` : `${Math.floor(m / 1440)} ngày trước`; };
 export function Feed({ items, nowMs }: { items: FeedItem[]; nowMs: number }) {
   return (<Card title="Hoạt động trong kỳ">{!items.length ? <Empty /> : (<ul className="space-y-3.5">{items.map((f, i) => {
-    const I = FEED_ICON[f.kind], body = (<><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600"><I size={15} /></span>
-      <span className="min-w-0 flex-1 text-xs text-slate-700">{f.text}</span><span className="whitespace-nowrap text-[10px] text-slate-400">{ago(f.at, nowMs)}</span></>);
-    return <li key={i}>{f.href ? <Link href={f.href} className="flex items-center gap-3 rounded-lg hover:bg-slate-50">{body}</Link> : <div className="flex items-center gap-3">{body}</div>}</li>;
+    const I = FEED_ICON[f.kind], t = FEED_TONE[f.kind], body = (<><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ring-1 ${t.icon}`}><I size={15} /></span>
+      <span className="min-w-0 flex-1"><span className={`block text-[10px] font-semibold uppercase tracking-wide ${t.label}`}>{t.chip}</span><span className="block text-xs text-slate-700">{f.text}</span></span><span className="whitespace-nowrap text-[10px] text-slate-400">{ago(f.at, nowMs)}</span></>);
+    return <li key={i}>{f.href ? <Link href={f.href} className={`flex items-center gap-3 rounded-lg ${t.hover}`}>{body}</Link> : <div className="flex items-center gap-3">{body}</div>}</li>;
   })}</ul>)}</Card>);
 }
 
