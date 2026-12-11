@@ -22,7 +22,7 @@ const task = (id: string, extra: Record<string, unknown>) => fake.data.set(`task
 beforeEach(async () => {
   fake = new FakeDb(); P = await import('./projects');
   user('dir', 'director', null); user('mgrA', 'manager', 'dA'); user('mgrB', 'manager', 'dB'); user('pm', 'operations', 'dA'); user('mem', 'operations', 'dA'); user('sale', 'sales', 'dA'); user('str', 'operations', 'dB'); user('gone', 'operations', 'dA', { status: 'inactive' });
-  contract('k1'); contract('k2', { code: 'HD2' }); contract('k3', { status: 'pending_signature', signedDate: null });
+  fake.data.set('customers/c1', { organizationId: 'org1', code: 'KH1', name: 'Khách A', ownerUid: 'sale', departmentId: 'dA', deletedAt: null }); contract('k1'); contract('k2', { code: 'HD2' }); contract('k3', { status: 'pending_signature', signedDate: null });
 });
 
 describe('tạo dự án', () => {
@@ -101,5 +101,42 @@ describe('gắn công việc', () => {
     const id = await mk(); assert.equal((await P.assertProjectForTask(mem, id)).code, 'DA00001');
     await fails(P.assertProjectForTask(stranger, id), 403); await fails(P.assertProjectForTask(mem, 'nope'), 400);
     await P.changeProjectStatus(mgrA, id, { status: 'cancelled', note: 'x', version: doc(id).version }); await fails(P.assertProjectForTask(mem, id), 403);
+  });
+});
+
+describe('giai đoạn & mẫu', () => {
+  it('lập dự án theo mẫu: sinh giai đoạn có hạn và công việc gắn dự án, giao cho người quản lý; chạy lại không tạo trùng', async () => {
+    contract('k1', { docKind: 'seo' });
+    const r = await P.createProject(mgrA, { requestId: rid(), contractId: 'k1', name: 'SEO', managerUid: 'pm', startDate: '2026-12-01', endDate: '2026-12-31', useTemplate: true });
+    const d = doc(r.id), tpl = (await import('../project-core')).DEFAULT_TEMPLATES.seo, nTasks = tpl.reduce((s, p) => s + p.tasks.length, 0);
+    assert.equal((d.phases as unknown[]).length, tpl.length); assert.equal((d.phases as { dueDate: string }[]).at(-1)!.dueDate, '2026-12-31');
+    assert.deepEqual([r.tasksCreated, r.tasksFailed], [nTasks, 0]);
+    const ts = fake.docsIn('tasks').map(p => fake.data.get(p)!); assert.equal(ts.length, nTasks); assert.ok(ts.every(t => t.projectId === r.id && t.ownerUid === 'pm' && t.customerId === 'c1'));
+    assert.ok(ts.some(t => t.description === `Giai đoạn: ${tpl[0].name}`));
+    const s = (await P.getProject(mgrA, r.id)).project.stats; assert.equal(s.total, nTasks);
+  });
+  it('không dùng mẫu / hợp đồng nhập tay: không sinh giai đoạn, công việc', async () => {
+    const a = await P.createProject(mgrA, { requestId: rid(), contractId: 'k1', name: 'A', managerUid: 'pm', useTemplate: true }); assert.deepEqual([a.tasksCreated, (doc(a.id).phases as unknown[]).length], [0, 0]);
+    contract('k2', { docKind: 'web' }); const b = await P.createProject(mgrA, { requestId: rid(), contractId: 'k2', name: 'B', managerUid: 'pm' }); assert.equal((doc(b.id).phases as unknown[]).length, 0); assert.equal(fake.docsIn('tasks').length, 0);
+  });
+  it('người quản lý ở phòng khác (không giao được) → việc mẫu giao cho người lập dự án', async () => {
+    contract('k1', { docKind: 'tick' }); user('far', 'operations', 'dB');
+    const r = await P.createProject(dir, { requestId: rid(), contractId: 'k1', name: 'T', managerUid: 'far', useTemplate: true });
+    assert.equal(r.tasksFailed, 0); assert.ok(fake.docsIn('tasks').map(p => fake.data.get(p)!).every(t => ['far', 'dir'].includes(t.ownerUid as string)));
+  });
+  it('cập nhật giai đoạn: quản lý dự án sửa; thành viên không; xung đột phiên bản', async () => {
+    const id = await mk(), v = doc(id).version as number, ph = [{ name: 'Thiết kế', dueDate: '2026-12-10', status: 'doing' }, { name: 'Bàn giao', status: 'todo' }];
+    await P.updatePhases(pm, id, { version: v, phases: ph }); assert.equal((doc(id).phases as unknown[]).length, 2);
+    await fails(P.updatePhases(mem, id, { version: doc(id).version, phases: ph }), 403); await fails(P.updatePhases(pm, id, { version: v, phases: [] }), 409); await fails(P.updatePhases(pm, id, { version: doc(id).version, phases: [{ name: '' }] }), 400);
+    const same = await P.updatePhases(pm, id, { version: doc(id).version, phases: doc(id).phases }); assert.equal(same.changed, false);
+    const d = (await P.getProject(mem, id)).project; assert.equal(d.phases[0].name, 'Thiết kế');
+  });
+  it('mẫu doanh nghiệp: ai xem được, chỉ Quản trị viên / Giám đốc sửa; mẫu lưu được dùng khi lập dự án', async () => {
+    await fails(P.saveTemplates(mgrA, {}), 403); await fails(P.getTemplates(sale), 403);
+    const base = (await P.getTemplates(mgrA)).templates; assert.equal((await P.getTemplates(mgrA)).can.edit, false);
+    await fails(P.saveTemplates(dir, { ...base, seo: [{ name: 'A', percent: 0, tasks: [] }] }), 400);
+    await P.saveTemplates(dir, { ...base, seo: [{ name: 'Giai đoạn riêng', percent: 100, tasks: ['Việc riêng'] }] });
+    contract('k1', { docKind: 'seo' }); const r = await P.createProject(mgrA, { requestId: rid(), contractId: 'k1', name: 'S', managerUid: 'pm', useTemplate: true });
+    assert.deepEqual([(doc(r.id).phases as { name: string }[])[0].name, r.tasksCreated], ['Giai đoạn riêng', 1]);
   });
 });

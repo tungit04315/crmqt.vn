@@ -86,6 +86,7 @@ export const ROUTE_PATTERNS: string[] = [
   "/settings",
   "/settings/company",
   "/settings/departments",
+  "/settings/project-templates",
   "/settings/tasks",
   "/settings/users",
   "/sign/[token]",

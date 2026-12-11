@@ -13,4 +13,4 @@ export function ProgressBar({ pct, slim }: { pct: number; slim?: boolean }) {
 export const errMsg = (e: unknown, fallback = 'Có lỗi xảy ra. Vui lòng thử lại.') => (e instanceof ApiError ? e.message : fallback);
 export const btn = 'inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-sm font-medium disabled:opacity-60';
 export const Empty = ({ children }: { children: React.ReactNode }) => <p className="p-6 text-center text-sm text-slate-500">{children}</p>;
-export const HIST_META: Record<string, [string, string]> = { created: ['Lập dự án', '#3b82f6'], updated: ['Cập nhật thông tin', '#64748b'], status: ['Đổi trạng thái', '#8b5cf6'], deleted: ['Xóa dự án', '#ef4444'] };
+export const HIST_META: Record<string, [string, string]> = { created: ['Lập dự án', '#3b82f6'], updated: ['Cập nhật thông tin', '#64748b'], status: ['Đổi trạng thái', '#8b5cf6'], phases: ['Cập nhật giai đoạn', '#14b8a6'], deleted: ['Xóa dự án', '#ef4444'] };

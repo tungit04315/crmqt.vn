@@ -8,13 +8,14 @@ import { Modal } from '@/components/ui/Modal';
 import { Alert, FormFooter, L, area } from '@/components/ui/form';
 import Timeline from '@/components/ui/HistoryTimeline';
 import { formatDate, formatVnd } from '@/lib/opportunity-core';
-import { NOTE_REQUIRED, P_STATUS_LABEL, type PStatus } from '@/lib/project-core';
+import { MAX_PHASES, NOTE_REQUIRED, P_STATUS_LABEL, PHASE_LABEL, PHASE_STATUSES, phaseOverdue, phaseSummary, type Phase, type PhaseStatus, type PStatus } from '@/lib/project-core';
+import { todayVN } from '@/lib/quotation-core';
 import type { ProjectDetail, ProjectMeta } from '@/types/project';
 import type { TaskDto } from '@/types/task';
 import ProjectForm from './ProjectForm';
 import { btn, Empty, errMsg, HIST_META, ProgressBar, PStatusBadge } from './ui';
 
-type Tab = 'overview' | 'tasks' | 'history';
+type Tab = 'overview' | 'phases' | 'tasks' | 'history';
 const STATUS_BTN: Record<PStatus, string> = { not_started: '', in_progress: 'bg-blue-600 text-white', on_hold: 'border border-amber-200 text-amber-700 hover:bg-amber-50', pending_acceptance: 'bg-violet-600 text-white', completed: 'bg-emerald-600 text-white', cancelled: 'border border-red-200 text-red-600 hover:bg-red-50' };
 const STATUS_ACT: Record<PStatus, string> = { not_started: '', in_progress: 'Bắt đầu / mở lại', on_hold: 'Tạm dừng', pending_acceptance: 'Chuyển chờ nghiệm thu', completed: 'Xác nhận hoàn thành', cancelled: 'Hủy dự án' };
 
@@ -34,7 +35,7 @@ export default function ProjectDetailView() {
   const info: [string, React.ReactNode][] = [['Khách hàng', <Link key="c" href={`/customers/${p.customerId}`} className="text-blue-700 hover:underline">{p.customerCode} – {p.customerName}</Link>],
     ['Hợp đồng', <Link key="h" href={`/contracts/${p.contractId}`} className="text-blue-700 hover:underline">{p.contractCode} · {formatVnd(p.contractValue)}</Link>], ['Người quản lý dự án', p.managerName], ['Phụ trách hợp đồng', p.ownerName],
     ['Bắt đầu / kết thúc dự kiến', `${formatDate(p.startDate)} – ${formatDate(p.endDate)}`], ['Thực tế', `${formatDate(p.actualStartDate)} – ${formatDate(p.actualEndDate)}`]];
-  const tabs: [Tab, string][] = [['overview', 'Tổng quan'], ['tasks', `Công việc (${ST.total})`], ['history', 'Lịch sử']];
+  const ps = phaseSummary(p.phases), tabs: [Tab, string][] = [['overview', 'Tổng quan'], ['phases', `Giai đoạn (${ps.done}/${ps.total})`], ['tasks', `Công việc (${ST.total})`], ['history', 'Lịch sử']];
   return (<div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><Link href="/projects" className="text-xs text-slate-500 hover:underline">← Dự án triển khai</Link>
       <h1 className="text-2xl font-bold text-slate-900">{p.code} · {p.name}</h1><div className="mt-1 flex items-center gap-2"><PStatusBadge s={p.status} />{p.overdue && <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-600">Trễ {p.overdueDays} ngày</span>}</div></div>
@@ -51,6 +52,7 @@ export default function ProjectDetailView() {
       {tab === 'overview' && <div className="space-y-4"><dl className="grid gap-3 text-sm md:grid-cols-2">{info.map(([k, v]) => <div key={k}><dt className="text-xs text-slate-500">{k}</dt><dd className="font-medium text-slate-900">{v}</dd></div>)}</dl>
         <div><h3 className="mb-1 text-xs font-semibold uppercase text-slate-500">Thành viên</h3><div className="flex flex-wrap gap-1.5"><span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-xs text-white">{p.managerName} · quản lý</span>{p.members.map(m => <span key={m.uid} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700">{m.name}</span>)}</div></div>
         <div><h3 className="mb-1 text-xs font-semibold uppercase text-slate-500">Mô tả</h3>{p.description ? <p className="whitespace-pre-wrap text-sm text-slate-700">{p.description}</p> : <p className="text-sm text-slate-400">Chưa có mô tả.</p>}</div></div>}
+      {tab === 'phases' && <PhasesTab key={p.version} phases={p.phases} canEdit={can.edit} onSave={async ph => { await api(`/api/projects/${id}/phases`, { method: 'PUT', json: { version: p.version, phases: ph } }); notify.success('Đã lưu giai đoạn.'); await load(); }} />}
       {tab === 'tasks' && (tasks === null ? <Empty>Đang tải…</Empty> : tasks.length === 0 ? <Empty>Chưa có công việc nào.{can.addTask && <> <Link href={taskLink} className="text-blue-600 underline">Thêm công việc</Link></>}</Empty> :
         <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-xs"><thead className="bg-slate-50 text-left text-slate-500"><tr>{['Mã', 'Công việc', 'Người thực hiện', 'Deadline', 'Tiến độ', 'Trạng thái'].map(h => <th key={h} className="p-2 font-medium">{h}</th>)}</tr></thead>
           <tbody>{tasks.map(t => <tr key={t.id} className="border-b last:border-0 hover:bg-slate-50"><td className="p-2 font-medium">{t.code}</td><td className="max-w-[260px] p-2"><Link href={`/tasks/${t.id}`} className="block truncate font-semibold text-blue-700 hover:underline">{t.title}</Link></td>
@@ -70,4 +72,29 @@ function StatusModal({ to, onClose, onSubmit }: { to: PStatus; onClose: () => vo
     {to === 'cancelled' && <p className="rounded-lg bg-red-50 p-3 text-xs text-red-600">Hủy dự án sẽ nhả hợp đồng để có thể lập dự án khác. Công việc đã tạo vẫn được giữ.</p>}
     <L t={need ? 'Lý do *' : 'Ghi chú'}><textarea className={area} required={need} maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></L>
     {err && <Alert>{err}</Alert>}<FormFooter busy={busy} label="Xác nhận" onClose={onClose} /></form></Modal>);
+}
+
+const PH_COLOR: Record<PhaseStatus, string> = { todo: 'bg-slate-100 text-slate-600', doing: 'bg-blue-50 text-blue-700', done: 'bg-emerald-50 text-emerald-700' };
+/** Danh sách giai đoạn: đổi trạng thái, đổi tên / hạn, thêm / xóa / sắp xếp; bấm Lưu để ghi cả danh sách một lần. */
+function PhasesTab({ phases, canEdit, onSave }: { phases: Phase[]; canEdit: boolean; onSave: (p: Phase[]) => Promise<void> }) {
+  const [rows, setRows] = useState(phases), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), today = todayVN(), dirty = JSON.stringify(rows) !== JSON.stringify(phases);
+  const set = (i: number, patch: Partial<Phase>) => setRows(r => r.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const move = (i: number, d: -1 | 1) => setRows(r => { const j = i + d; if (j < 0 || j >= r.length) return r; const c = [...r]; [c[i], c[j]] = [c[j], c[i]]; return c; });
+  const done = rows.filter(r => r.status === 'done').length, pct = rows.length ? Math.round((done / rows.length) * 100) : 0;
+  async function save() { setBusy(true); setErr(null); try { await onSave(rows); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); } }
+  return (<div className="space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-500">Giai đoạn là các cột mốc lớn của dự án ({done}/{rows.length} đã xong).</p>
+      {canEdit && <div className="flex gap-2">{rows.length < MAX_PHASES && <button onClick={() => setRows(r => [...r, { id: `new${r.length}${Date.now().toString(36)}`.slice(0, 12), name: '', dueDate: null, status: 'todo' }])} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>+ Thêm giai đoạn</button>}
+        <button disabled={!dirty || busy} onClick={save} className={`${btn} bg-blue-600 text-white`}>{busy ? 'Đang lưu…' : 'Lưu giai đoạn'}</button></div>}</div>
+    {rows.length > 0 && <ProgressBar pct={pct} slim />}
+    {err && <Alert>{err}</Alert>}
+    {rows.length === 0 ? <Empty>Chưa có giai đoạn nào.{canEdit && ' Bấm “Thêm giai đoạn”, hoặc lập dự án theo mẫu ở lần sau.'}</Empty> :
+      <ol className="space-y-2">{rows.map((r, i) => { const late = phaseOverdue(r, today); return (<li key={r.id} className={`flex flex-wrap items-center gap-2 rounded-xl border p-3 ${late ? 'border-red-200 bg-red-50/40' : 'border-slate-100 bg-slate-50/60'}`}>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-slate-500 ring-1 ring-slate-200">{i + 1}</span>
+        {canEdit ? <input value={r.name} onChange={e => set(i, { name: e.target.value })} maxLength={100} placeholder="Tên giai đoạn" className="h-9 min-w-[180px] flex-1 rounded-md border border-slate-200 bg-white px-2 text-sm outline-none focus:border-blue-500" /> : <span className="min-w-[180px] flex-1 text-sm font-medium">{r.name}</span>}
+        {canEdit ? <input type="date" value={r.dueDate ?? ''} onChange={e => set(i, { dueDate: e.target.value || null })} className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs" /> : <span className="text-xs text-slate-500">{r.dueDate ? formatDate(r.dueDate) : 'Chưa đặt hạn'}</span>}
+        {late && <span className="text-xs font-medium text-red-600">Trễ hạn</span>}
+        {canEdit ? <select value={r.status} onChange={e => set(i, { status: e.target.value as PhaseStatus })} className={`h-9 rounded-md border border-slate-200 px-2 text-xs font-medium ${PH_COLOR[r.status]}`}>{PHASE_STATUSES.map(s => <option key={s} value={s}>{PHASE_LABEL[s]}</option>)}</select> : <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${PH_COLOR[r.status]}`}>{PHASE_LABEL[r.status]}</span>}
+        {canEdit && <span className="flex gap-1 text-slate-400"><button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Lên" className="rounded px-1.5 hover:bg-white disabled:opacity-30">↑</button><button type="button" onClick={() => move(i, 1)} disabled={i === rows.length - 1} aria-label="Xuống" className="rounded px-1.5 hover:bg-white disabled:opacity-30">↓</button>
+          <button type="button" onClick={() => setRows(x => x.filter((_, k) => k !== i))} aria-label="Xóa giai đoạn" className="rounded px-1.5 text-red-500 hover:bg-white">✕</button></span>}</li>); })}</ol>}</div>);
 }
