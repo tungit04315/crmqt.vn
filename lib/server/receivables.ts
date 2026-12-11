@@ -10,6 +10,7 @@ import { AGING, RECV_WRITE_ROLES, agingKey, inRecvScope, overdueDays, parseDueDa
 import { seoSchedule, seoInstallments, tickInstallments, webInstallments } from '../contract-doc/payment';
 import { todayVN } from '../quotation-core';
 import { getCompany } from './company';
+import { qrImageUrl } from './vietqr';
 import { EmailJsMailer, type Mailer } from './mailer';
 import { reminderEmail } from './receivable-mail';
 import type { PaymentDto, PendingPlanDto, PlanItem, ReceivableDto, ReceivableHistoryDto, ReceivableSummary } from '@/types/receivable';
@@ -183,7 +184,7 @@ export async function reminderPreview(c: Ctx, id: string) {
   if (remaining <= 0) throw new HttpError(409, 'paid', 'Khoản thu đã thu đủ, không cần nhắc.');
   const [cus, co] = await Promise.all([adminDb().doc(`customers/${d.customerId}`).get(), getCompany(c.orgId)]);
   const od = overdueDays(d.dueDate, remaining, todayVN(new Date(deps.now()))), email = String((cus.data() as { email?: string } | undefined)?.email ?? '');
-  const m = reminderEmail({ customerName: d.customerName, contractCode: d.contractCode, label: d.label, remaining, dueDate: d.dueDate, overdueDays: od, seller: { name: co?.name ?? '', address: co?.address ?? '', phone: co?.phone ?? '', email: co?.email ?? '', bankName: co?.bankName ?? '', bankAccount: co?.bankAccount ?? '', bankHolder: co?.bankHolder ?? '' } });
+  const m = reminderEmail({ customerName: d.customerName, contractCode: d.contractCode, label: d.label, remaining, dueDate: d.dueDate, overdueDays: od, qrUrl: qrImageUrl(co?.bankName ?? '', co?.bankAccount ?? '', remaining), seller: { name: co?.name ?? '', address: co?.address ?? '', phone: co?.phone ?? '', email: co?.email ?? '', bankName: co?.bankName ?? '', bankAccount: co?.bankAccount ?? '', bankHolder: co?.bankHolder ?? '' } });
   return { to: email, subject: m.subject, html: m.html, lastReminderAt: iso(d.lastReminderAt ?? null), reminderCount: d.reminderCount ?? 0 };
 }
 /** Gửi email nhắc nợ. Chặn gửi lặp trong 24 giờ; ghi lịch sử. Lỗi gửi → không đổi dữ liệu. */

@@ -190,7 +190,7 @@ function RemindModal({ id, onClose, onDone }: { id: string; onClose: () => void;
       {pv && <form onSubmit={send} className="space-y-3">
         <L t="Email người nhận" hint={pv.to ? undefined : 'Khách hàng chưa có email — nhập email người nhận.'}><input type="email" required className={inp} value={to} onChange={e => setTo(e.target.value)} /></L>
         <div className="text-xs font-medium text-slate-600">Tiêu đề: <span className="font-normal">{pv.subject}</span></div>
-        <iframe title="Xem trước email" sandbox="" srcDoc={pv.html} className="h-72 w-full rounded-lg border border-slate-200 bg-white" />
+        <iframe title="Xem trước email" sandbox="" srcDoc={pv.html} className="h-[26rem] w-full rounded-lg border border-slate-200 bg-white" />
         {err && <Alert>{err}</Alert>}
         <FormFooter busy={busy} label="Gửi email nhắc" onClose={onClose} />
       </form>}
