@@ -59,7 +59,7 @@ export default function TaskDetailView({ id }: { id: string }) {
             <Field label="Ngày bắt đầu" value={t.startAt ? fmtDT(t.startAt) : ''} /><Field label="Deadline" value={t.deadlineAt ? fmtDT(t.deadlineAt) : ''} />
             <Field label="Ngày hoàn thành thực tế" value={t.completedAt ? fmtDT(t.completedAt) : ''} /><Field label="Thời lượng dự kiến" value={t.estimatedMinutes != null ? `${t.estimatedMinutes} phút` : ''} />
             <Field label="Khách hàng" value={t.customerName ? `${t.customerCode} – ${t.customerName}` : ''} href={t.customerId ? `/customers/${t.customerId}` : undefined} />
-            <Field label="Hợp đồng / Dự án (tham chiếu)" value={[t.contractId, t.projectId].filter(Boolean).join(' · ')} /></div>
+            <Field label="Hợp đồng (tham chiếu)" value={t.contractId ?? ''} /><Field label="Dự án triển khai" value={t.projectId ? 'Mở dự án' : ''} href={t.projectId ? `/projects/${t.projectId}` : undefined} /></div>
           {t.result && <div className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm"><div className="text-xs font-semibold text-emerald-700">Kết quả thực hiện</div><p className="mt-1 whitespace-pre-wrap">{t.result}</p></div>}
         </Section>
         <WorkCard key={t.version} t={t} canWork={c.work} onSaved={() => setTick(x => x + 1)} />

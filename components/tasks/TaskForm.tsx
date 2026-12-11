@@ -1,9 +1,11 @@
 'use client';
 import { notify } from '@/components/ui/notify';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import CustomerPicker from '@/components/opportunities/CustomerPicker';
 import { Alert, FormFooter, Group, L, area, inp, newRequestId } from '@/components/ui/form';
+import type { ProjectListData } from '@/types/project';
+import { isOpen } from '@/lib/project-core';
 import { PRIORITIES, PRIORITY_LABEL, type TaskDto, type TaskMeta, type TaskPriority } from '@/types/task';
 import { errMsg, fromLocalInput, toLocalInput } from './ui';
 
@@ -17,7 +19,11 @@ export default function TaskForm({ meta, initial, onDone, onClose }: { meta: Tas
   const [collab, setCollab] = useState<string[]>(initial?.collaborators.map(c => c.uid) ?? []); const [teamId, setTeamId] = useState(initial?.teamId ?? '');
   const [startAt, setStartAt] = useState(toLocalInput(initial?.startAt ?? null)); const [deadlineAt, setDeadlineAt] = useState(toLocalInput(initial?.deadlineAt ?? null));
   const [est, setEst] = useState(initial?.estimatedMinutes != null ? String(initial.estimatedMinutes) : '');
-  const [customerId, setCustomerId] = useState(initial?.customerId ?? ''); const [contractId, setContractId] = useState(initial?.contractId ?? ''); const [projectId, setProjectId] = useState(initial?.projectId ?? '');
+  // Tạo từ trang dự án: /tasks/create?projectId=…&customerId=…&contractId=… điền sẵn các trường liên quan (chỉ đọc một lần khi mở form)
+  const [pre] = useState(() => (initial || typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search)));
+  const [customerId, setCustomerId] = useState(initial?.customerId ?? pre.get('customerId') ?? ''); const [contractId, setContractId] = useState(initial?.contractId ?? pre.get('contractId') ?? ''); const [projectId, setProjectId] = useState(initial?.projectId ?? pre.get('projectId') ?? '');
+  const [projects, setProjects] = useState<ProjectListData['items']>([]);
+  useEffect(() => { api<ProjectListData>('/api/projects').then(r => setProjects(r.items.filter(p => isOpen(p.status)))).catch(() => undefined); }, []);
   const [status, setStatus] = useState(meta.config.statuses.filter(s => s.active && s.group !== 'done' && s.group !== 'cancelled').sort((a, b) => a.order - b.order)[0]?.key ?? '');
   const [checklist, setChecklist] = useState(''); const [links, setLinks] = useState<{ title: string; url: string }[]>([]); const [lk, setLk] = useState({ title: '', url: '' });
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
@@ -78,8 +84,9 @@ export default function TaskForm({ meta, initial, onDone, onClose }: { meta: Tas
     <Group title="Liên quan">
       <L t="Khách hàng" wide><div className="flex gap-2"><div className="flex-1"><CustomerPicker value={customerId} onChange={setCustomerId} fallbackLabel={initial ? `${initial.customerCode} – ${initial.customerName}` : undefined} /></div>
         {customerId && <button type="button" onClick={() => setCustomerId('')} className="h-10 rounded-md border border-slate-200 px-3 text-xs">Bỏ chọn</button>}</div></L>
-      <L t="Hợp đồng (mã tham chiếu)" hint="Tạm lưu dạng tham chiếu; sẽ liên kết thật khi có phân hệ Hợp đồng."><input maxLength={64} value={contractId} onChange={e => setContractId(e.target.value)} className={inp} /></L>
-      <L t="Dự án (mã tham chiếu)"><input maxLength={64} value={projectId} onChange={e => setProjectId(e.target.value)} className={inp} /></L>
+      <L t="Hợp đồng (mã tham chiếu)" hint="Tự điền khi chọn dự án."><input maxLength={64} value={contractId} onChange={e => setContractId(e.target.value)} className={inp} /></L>
+      <L t="Dự án triển khai" hint="Công việc gắn dự án sẽ được tính vào tiến độ của dự án."><select value={projectId} onChange={e => { const p = projects.find(x => x.id === e.target.value); setProjectId(e.target.value); if (p && !customerId) setCustomerId(p.customerId); if (p && !contractId) setContractId(p.contractId); }} className={inp}>
+        <option value="">— Không thuộc dự án —</option>{projectId && !projects.some(p => p.id === projectId) && <option value={projectId}>{projectId} (giữ nguyên)</option>}{projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name} ({p.customerName})</option>)}</select></L>
     </Group>
     {!edit && <Group title="Checklist và liên kết đính kèm">
       <L t="Checklist (mỗi dòng một mục)" wide><textarea value={checklist} onChange={e => setChecklist(e.target.value)} className={area} placeholder={'Gọi xác nhận khách\nGửi báo giá'} /></L>

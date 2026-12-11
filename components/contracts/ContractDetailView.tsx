@@ -1,6 +1,8 @@
 'use client';
 import { confirmDelete, confirmDialog, notify } from '@/components/ui/notify';
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { PROJECT_MANAGE_ROLES } from '@/lib/project-core';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { api, download } from '@/lib/api';
@@ -34,6 +36,9 @@ export default function ContractDetailView() {
   const load = useCallback(() => api<ContractDetail>(`/api/contracts/${id}`).then(setD).catch(e => setErr(errMsg(e, 'Không tải được hợp đồng.'))), [id]);
   useEffect(() => { load(); }, [load]);
   const [spin, setSpin] = useState(false);
+  const { profile } = useAuth(), [proj, setProj] = useState<{ id: string; code: string } | null | undefined>(undefined);
+  const live = d?.contract.status === 'active' || d?.contract.status === 'ended';
+  useEffect(() => { if (!live) return; api<{ items: { id: string; code: string; status: string }[] }>(`/api/projects?contractId=${id}`).then(r => setProj(r.items.find(p => p.status !== 'cancelled') ?? null)).catch(() => setProj(null)); }, [live, id]);
   const status = d?.contract.status;
   // Tự cập nhật: khi đang chờ ký thì hỏi lại mỗi 8 giây và khi quay lại tab, để thấy ngay khách đã ký.
   useEffect(() => {
@@ -82,6 +87,8 @@ export default function ContractDetailView() {
       <h1 className="text-2xl font-bold text-slate-900">{c.code} · {c.title}</h1><div className="mt-1"><CStatusBadge s={c.effectiveStatus} /></div></div>
       <div className="flex flex-wrap gap-2">
         <button disabled={spin} onClick={() => { setSpin(true); load().finally(() => setSpin(false)); }} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`} title="Tải lại dữ liệu hợp đồng">{spin ? 'Đang tải…' : '↻ Làm mới'}</button>
+        {live && proj && <Link href={`/projects/${proj.id}`} className={`${btn} border border-emerald-200 text-emerald-700 hover:bg-emerald-50`}>Xem dự án {proj.code}</Link>}
+        {live && proj === null && !!profile && PROJECT_MANAGE_ROLES.includes(profile.role) && <Link href={`/projects/new?contractId=${id}`} className={`${btn} bg-emerald-600 text-white`}>Lập dự án</Link>}
         {d.doc && <button disabled={busy} onClick={() => setPreview(true)} className={`${btn} border border-blue-200 text-blue-700 hover:bg-blue-50`}>Xem trước</button>}
         {d.doc && <button disabled={busy} onClick={() => { setErr(null); download(`/api/contracts/${id}/pdf`, `${c.contractNumber || c.code}.pdf`).then(() => notify.success('Đã tải PDF hợp đồng.', 'Tải PDF thành công')).catch(e => { const m = errMsg(e, 'Không tạo được PDF.'); setErr(m); notify.error(m, 'Tải PDF thất bại'); }); }} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Tải PDF</button>}
         {can.edit && <Link href={`/contracts/${id}/edit`} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Chỉnh sửa</Link>}

@@ -6,6 +6,7 @@ import { adminDb } from './firebase-admin';
 import { HttpError } from './errors';
 import type { Ctx } from './auth';
 import { assertCustomerAccess } from './customer-access';
+import { assertProjectForTask } from './projects';
 import {
   BULK_MAX, OVERDUE_GRACE_MS, can, checklistProgress, canAssignTo, diffTask, dueReminder, firstOfGroup, flagsOf, formatDateTime, formatTaskCode, groupOf, isOverdue, isTerminal, overdueDays,
   parseBulk, parseComment, parseConfig, parseLink, parseListQuery, parseReason, parseStatusChange, parseTaskInput, parseWork, scopeOf, statusDef, tasksCsv, vnDayStart,
@@ -261,7 +262,7 @@ export async function createTask(c: Ctx, raw: unknown) {
   const requestId = typeof body(raw).requestId === 'string' ? (body(raw).requestId as string) : '';
   if (!/^[A-Za-z0-9-]{16,64}$/.test(requestId)) throw new HttpError(400, 'invalid', 'Thiếu mã yêu cầu.');
   const v = p.value; requireSelfOnlyForStaff(c, v);
-  const [people, customer] = await Promise.all([resolvePeople(c, v), v.customerId ? requireCustomer(c, v.customerId) : Promise.resolve(null)]);
+  const [people, customer] = await Promise.all([resolvePeople(c, v), v.customerId ? requireCustomer(c, v.customerId) : Promise.resolve(null), v.projectId ? assertProjectForTask(c, v.projectId) : Promise.resolve(null)]);
   const db = adminDb(), ref = col().doc(`${c.uid.slice(0, 10)}_${requestId}`), counter = db.doc(`counters/${c.orgId}_task`), now = Date.now(), t = Timestamp.fromMillis(now);
   const group = groupOf(cfg, v.status), collabUids = people.collaborators.map(x => x.uid), leader = people.team?.leaderUid ?? null;
   // ID cố định theo requestId: gửi lại cùng yêu cầu không tạo thêm công việc
@@ -312,6 +313,7 @@ export async function updateTask(c: Ctx, id: string, raw: unknown) {
   const pre = (await col().doc(id).get()).data() as TaskDoc | undefined;
   if (!pre || pre.organizationId !== c.orgId || pre.deletedAt || !can.view(actorOf(c), refOf(pre))) throw notFound();
   const v = p.value, a = actorOf(c);
+  if (v.projectId && v.projectId !== (pre.projectId ?? null)) await assertProjectForTask(c, v.projectId);
   const sameTeam = (v.teamId ?? null) === (pre.teamId ?? null), samePeople = v.ownerUid === pre.ownerUid && sameTeam && uniq(v.collaboratorUids).sort().join() === [...(pre.collaboratorUids ?? [])].sort().join();
   if (!samePeople && !can.reassign(a, refOf(pre))) throw forbid('Chỉ trưởng phòng / quản lý trong phạm vi được đổi người thực hiện, người phối hợp hoặc nhóm.');
   const [people, customer] = await Promise.all([

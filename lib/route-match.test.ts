@@ -21,7 +21,7 @@ describe('danh sách trang tự sinh', () => {
   });
   it('các tính năng chưa có trang bị chặn; trang đã có thì không', async () => {
     const p = (await loadGen()).buildPatterns();
-    for (const h of ['/kpi', '/sales', '/projects', '/hr']) assert.equal(routeExists(h, p), false, h);
-    for (const h of ['/dashboard', '/customers', '/tasks', '/notifications', '/reports', '/settings/users']) assert.equal(routeExists(h, p), true, h);
+    for (const h of ['/kpi', '/sales', '/hr']) assert.equal(routeExists(h, p), false, h);
+    for (const h of ['/dashboard', '/customers', '/tasks', '/projects', '/projects/new', '/notifications', '/reports', '/settings/users']) assert.equal(routeExists(h, p), true, h);
   });
 });

@@ -3,7 +3,7 @@
 // Giữ đúng hai ràng buộc quan trọng của Firestore thật: giao dịch phải ĐỌC hết trước khi GHI; `create` lỗi nếu tài liệu đã tồn tại.
 import { Timestamp, type DocumentData } from 'firebase-admin/firestore';
 
-type Filter = { field: string; op: '==' | 'array-contains' | '<' | '<=' | '>' | '>='; value: unknown };
+type Filter = { field: string; op: '==' | 'in' | 'array-contains' | '<' | '<=' | '>' | '>='; value: unknown };
 type Sentinel = { methodName: string; operand?: number };
 const isSentinel = (v: unknown): v is Sentinel => !!v && typeof v === 'object' && 'methodName' in v;
 const idOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
@@ -86,6 +86,7 @@ export class FakeQuery {
     for (const f of this.filters) rows = rows.filter(r => {
       const v = r.d[f.field];
       if (f.op === '==') return v === f.value;
+      if (f.op === 'in') return (f.value as unknown[]).includes(v);
       if (f.op === 'array-contains') return Array.isArray(v) && (v as unknown[]).includes(f.value);
       if (v === null || v === undefined) return false; // toán tử khoảng không khớp trường rỗng (giống Firestore)
       const c = cmp(sortKey(v), sortKey(f.value));
