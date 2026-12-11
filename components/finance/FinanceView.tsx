@@ -115,33 +115,36 @@ function DetailModal({ id, canW, onClose, onChanged }: { id: string; canW: boole
     try { await api(`/api/finance/receivables/${id}/due-date`, { method: 'POST', json: { dueDate: v.trim(), version: r.version } }); notify.success('Đã đổi hạn thu.'); await reload(); await onChanged(); } catch (x) { notify.error(msg(x, 'Không đổi được hạn.')); }
   }
   return (
-    <Modal title={r ? `${r.contractCode} — ${r.label}` : 'Khoản thu'} onClose={onClose} wide>
+    <>
+    <Modal title={r ? `${r.contractCode} — ${r.label}` : 'Khoản thu'} onClose={onClose} wide hideScroll={remind}>
       {!d && !err && <p className="p-6 text-center text-sm text-slate-500">Đang tải…</p>}
       {err && <Alert>{err}</Alert>}
-      {r && d && <div className="space-y-4">
-        <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-          <div><dt className="text-xs text-slate-500">Khách hàng</dt><dd>{r.customerName}</dd></div><div><dt className="text-xs text-slate-500">Phải thu</dt><dd>{vnd(r.amount)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Đã thu</dt><dd>{vnd(r.paidAmount)}</dd></div><div><dt className="text-xs text-slate-500">Còn lại</dt><dd className="font-semibold">{vnd(r.remaining)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Hạn thu</dt><dd>{dmy(r.dueDate)} {canW && r.remaining > 0 && <button onClick={changeDue} className="text-xs text-blue-600">Đổi</button>}</dd></div>
-          <div><dt className="text-xs text-slate-500">Trạng thái</dt><dd><Badge s={r.status} />{r.overdueDays > 0 && <span className="ml-1 text-xs text-red-600">{r.overdueDays} ngày</span>}</dd></div>
-          <div><dt className="text-xs text-slate-500">Phụ trách</dt><dd>{r.ownerName}</dd></div></dl>
-        {canW && r.remaining > 0 && <form onSubmit={pay} className="grid gap-3 rounded-xl border border-slate-100 p-4 md:grid-cols-2">
+      {r && d && <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-2">
+          {([['Phải thu', vnd(r.amount), 'bg-slate-50 text-slate-800'], ['Đã thu', vnd(r.paidAmount), 'bg-emerald-50 text-emerald-700'], ['Còn lại', vnd(r.remaining), r.remaining > 0 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700']] as const).map(([k, v, c]) => <div key={k} className={`rounded-xl px-3 py-2 ${c}`}><div className="text-[11px] font-medium opacity-70">{k}</div><div className="text-sm font-bold">{v}</div></div>)}</div>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-slate-100 px-3 py-2.5 text-xs md:grid-cols-4">
+          <div><dt className="text-slate-500">Khách hàng</dt><dd className="font-medium text-slate-800">{r.customerName}</dd></div>
+          <div><dt className="text-slate-500">Hạn thu</dt><dd className="font-medium text-slate-800">{dmy(r.dueDate)} {canW && r.remaining > 0 && <button onClick={changeDue} className="ml-1 font-normal text-blue-600 hover:underline">Đổi</button>}</dd></div>
+          <div><dt className="text-slate-500">Trạng thái</dt><dd><Badge s={r.status} />{r.overdueDays > 0 && <span className="ml-1 text-red-600">{r.overdueDays} ngày</span>}</dd></div>
+          <div><dt className="text-slate-500">Phụ trách</dt><dd className="font-medium text-slate-800">{r.ownerName}</dd></div></dl>
+        {canW && r.remaining > 0 && <form onSubmit={pay} className="grid gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3 md:grid-cols-2"><h3 className="text-sm font-semibold text-slate-800 md:col-span-2">Ghi nhận thu tiền</h3>
           <L t="Số tiền thu (₫)" hint={`Tối đa ${vnd(r.remaining)}`}><input className={inp} inputMode="numeric" required value={fmtNum(amount)} onChange={e => setAmount(e.target.value.replace(/\D/g, ''))} /></L>
           <L t="Ngày thu"><input type="date" className={inp} required max={today()} value={date} onChange={e => setDate(e.target.value)} /></L>
           <L t="Phương thức"><select className={inp} value={method} onChange={e => setMethod(e.target.value as PayMethod)}>{(Object.keys(METHOD_LABEL) as PayMethod[]).map(k => <option key={k} value={k}>{METHOD_LABEL[k]}</option>)}</select></L>
           <L t="Mã giao dịch / chứng từ"><input className={inp} maxLength={120} value={ref} onChange={e => setRef(e.target.value)} /></L>
-          <L t="Ghi chú" wide><textarea className={area} maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></L>
+          <L t="Ghi chú" wide><textarea className={`${area} !min-h-[56px]`} rows={2} maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></L>
           <div className="md:col-span-2"><FormFooter busy={busy} label="Ghi nhận thu" onClose={onClose} /></div></form>}
-        {canW && r.remaining > 0 && <div className="flex items-center justify-between rounded-xl border border-slate-100 p-3 text-sm"><span className="text-slate-600">{r.reminderCount > 0 ? `Đã nhắc ${r.reminderCount} lần${r.lastReminderAt ? `, gần nhất ${new Date(r.lastReminderAt).toLocaleString('vi-VN')}` : ''}.` : 'Chưa nhắc nợ khách.'}</span><button type="button" onClick={() => setRemind(true)} className="h-8 rounded-md border border-blue-600 px-3 text-xs font-medium text-blue-700">Nhắc nợ qua email</button></div>}
-        <div><h3 className="mb-2 text-sm font-semibold">Các lần thu</h3>
-          {d.payments.length === 0 ? <p className="text-sm text-slate-500">Chưa có lần thu nào.</p> : <ul className="divide-y divide-slate-100 text-sm">{d.payments.map(p => (
+        {canW && r.remaining > 0 && <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"><span className="text-slate-600">{r.reminderCount > 0 ? `Đã nhắc ${r.reminderCount} lần${r.lastReminderAt ? `, gần nhất ${new Date(r.lastReminderAt).toLocaleString('vi-VN')}` : ''}.` : 'Chưa nhắc nợ khách.'}</span><button type="button" onClick={() => setRemind(true)} className="h-8 shrink-0 rounded-md border border-blue-600 bg-white px-3 text-xs font-medium text-blue-700 hover:bg-blue-50">Nhắc nợ qua email</button></div>}
+        <div><h3 className="mb-1 text-sm font-semibold text-slate-800">Các lần thu</h3>
+          {d.payments.length === 0 ? <p className="text-sm text-slate-500">Chưa có lần thu nào.</p> : <ul className="divide-y divide-slate-100 text-[13px]">{d.payments.map(p => (
             <li key={p.id} className={`flex items-start justify-between gap-3 py-2 ${p.voided ? 'text-slate-400 line-through' : ''}`}>
               <div><div>{vnd(p.amount)} · {dmy(p.paidDate)} · {METHOD_LABEL[p.method]}{p.reference && ` · ${p.reference}`}</div><div className="text-xs text-slate-500 no-underline">Ghi bởi {p.recordedByName}{p.voided && ` · Đã hủy bởi ${p.voidedByName}: ${p.voidReason}`}</div></div>
               {canW && !p.voided && <button onClick={() => voidIt(p)} className="flex items-center gap-1 text-xs text-red-600" aria-label="Hủy khoản thu"><Trash2 size={14} />Hủy</button>}</li>))}</ul>}</div>
-        <div><h3 className="mb-2 text-sm font-semibold">Lịch sử thay đổi</h3><ul className="space-y-1 text-xs text-slate-600">{d.history.map(h => <li key={h.id}>{h.at ? new Date(h.at).toLocaleString('vi-VN') : ''} · {h.actorName}: {h.note}</li>)}</ul></div>
+        <div><h3 className="mb-1 text-sm font-semibold text-slate-800">Lịch sử thay đổi</h3><ul className="space-y-1 border-l-2 border-slate-100 pl-3 text-[11px] leading-relaxed text-slate-500">{d.history.map(h => <li key={h.id}>{h.at ? new Date(h.at).toLocaleString('vi-VN') : ''} · {h.actorName}: {h.note}</li>)}</ul></div>
       </div>}
-      {remind && <RemindModal id={id} onClose={() => setRemind(false)} onDone={async () => { setRemind(false); await reload(); await onChanged(); }} />}
     </Modal>
+    {remind && <RemindModal id={id} onClose={() => setRemind(false)} onDone={async () => { setRemind(false); await reload(); await onChanged(); }} />}
+    </>
   );
 }
 
