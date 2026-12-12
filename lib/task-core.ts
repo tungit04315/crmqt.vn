@@ -4,7 +4,7 @@
 import { safeCell, toCsv } from './customer-io-core';
 import {
   COLORS, GROUPS, PRIORITIES, PRIORITY_LABEL,
-  type Change, type StatusDef, type StatusGroup, type TaskConfig, type TaskDto, type TaskFlags, type TaskPriority, type TaskView,
+  type Change, type StatusDef, type StatusGroup, type TaskConfig, type TaskDto, type TaskFlags, type TaskPriority, type TaskRemind, type TaskView,
 } from '../types/task';
 
 // ---------------------------------------------------------------- Phân quyền (GIẢ ĐỊNH — chỉnh tại đây)
@@ -174,6 +174,17 @@ export interface TaskInput {
   ownerUid: string; collaboratorUids: string[]; teamId: string | null; customerId: string | null; contractId: string | null; projectId: string | null;
   startAt: number | null; deadlineAt: number | null; estimatedMinutes: number | null; progress: number;
   checklist: string[]; links: { title: string; url: string; note: string }[];
+  /** null = người gọi không gửi trường này (giữ nguyên thiết lập cũ / dùng mặc định khi tạo mới) */
+  remind: TaskRemind | null;
+}
+export function parseRemind(raw: unknown): R<TaskRemind | null> {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  const o = obj(raw);
+  if (typeof o.on !== 'boolean') return { ok: false, error: 'Thiết lập nhắc việc không hợp lệ.' };
+  if (!o.on) return { ok: true, value: { on: false, email: false, zalo: false } };
+  const email = o.email === true, zalo = o.zalo === true;
+  if (!email && !zalo) return { ok: false, error: 'Chọn ít nhất một kênh nhắc việc (Mail hoặc Zalo), hoặc chọn “Không nhắc việc”.' };
+  return { ok: true, value: { on: true, email, zalo } };
 }
 export function parseTaskInput(raw: unknown, cfg: TaskConfig): R<TaskInput> {
   const b = obj(raw), title = str(b.title), description = str(b.description);
@@ -209,7 +220,9 @@ export function parseTaskInput(raw: unknown, cfg: TaskConfig): R<TaskInput> {
   const rawLinks = Array.isArray(b.links) ? (b.links as unknown[]) : [], links: TaskInput['links'] = [];
   if (rawLinks.length > 20) return { ok: false, error: 'Tối đa 20 liên kết đính kèm.' };
   for (const x of rawLinks) { const l = parseLink(x); if (!l.ok) return l; links.push(l.value); }
+  const remind = parseRemind(b.remind); if (!remind.ok) return remind;
   return { ok: true, value: {
+    remind: remind.value,
     title, description, type, priority: priority as TaskPriority, status, ownerUid, collaboratorUids: collab, teamId: team.value, customerId: customer.value,
     contractId: soft(b.contractId), projectId: soft(b.projectId), startAt, deadlineAt, estimatedMinutes: est, progress, checklist: cl, links,
   } };

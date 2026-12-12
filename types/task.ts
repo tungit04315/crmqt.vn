@@ -46,7 +46,13 @@ export interface Person { uid: string; name: string }
 export interface ChecklistItem { id: string; text: string; done: boolean }
 export interface TaskLink { id: string; title: string; url: string; note: string; addedByName: string; addedAt: string }
 
+/** Cách nhắc việc của từng công việc: `on=false` là không nhắc; `on=true` thì nhắc qua các kênh đã chọn. */
+export interface TaskRemind { on: boolean; email: boolean; zalo: boolean }
+/** Mặc định (và với công việc cũ chưa có thiết lập): nhắc qua email như trước đây. */
+export const DEFAULT_REMIND: TaskRemind = { on: true, email: true, zalo: false };
+
 export interface TaskDto {
+  remind: TaskRemind;
   id: string; code: string; title: string; description: string; type: string; priority: TaskPriority;
   status: string; statusGroup: StatusGroup;
   departmentId: string | null; branchId: string | null; teamId: string | null; teamName: string;

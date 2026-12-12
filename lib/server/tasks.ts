@@ -13,9 +13,9 @@ import {
   type Actor, type DiffSide, type ListQuery, type TaskRef,
 } from '../task-core';
 import {
-  DEFAULT_CONFIG, PRIORITY_LABEL,
+  DEFAULT_CONFIG, DEFAULT_REMIND, PRIORITY_LABEL,
   type Change, type CommentDto, type HistoryDto, type Person, type StaffDto, type StatusGroup, type TaskConfig, type TaskDetail, type TaskDto, type TaskMeta,
-  type TaskPriority, type TaskStats, type TeamDto,
+  type TaskPriority, type TaskRemind, type TaskStats, type TeamDto,
 } from '../../types/task';
 
 const col = () => adminDb().collection('tasks');
@@ -38,7 +38,7 @@ interface TaskDoc {
   ownerUid: string; ownerName: string; assignerUid: string; assignerName: string; collaboratorUids: string[]; collaborators: Person[]; assigneeUids: string[]; visibleUids: string[];
   customerId: string | null; customerCode: string; customerName: string; contractId: string | null; projectId: string | null;
   startAt: Timestamp | null; deadlineAt: Timestamp | null; completedAt: Timestamp | null; cancelledAt: Timestamp | null; estimatedMinutes: number | null; progress: number;
-  checklist: { id: string; text: string; done: boolean }[]; links: LinkDoc[]; delayReason: string; result: string; reopenCount: number; reminderLog: Record<string, Timestamp>;
+  checklist: { id: string; text: string; done: boolean }[]; links: LinkDoc[]; delayReason: string; result: string; reopenCount: number; reminderLog: Record<string, Timestamp>; remind?: TaskRemind;
   version: number; createdBy: string; createdByName: string; updatedBy: string; createdAt: Timestamp; updatedAt: Timestamp; deletedAt: Timestamp | null; deletedBy: string | null;
 }
 const refOf = (d: TaskDoc): TaskRef => ({
@@ -100,7 +100,7 @@ async function requireCustomer(c: Ctx, id: string) {
 function toDto(id: string, d: TaskDoc, cfg: TaskConfig, now: number): TaskDto {
   const dl = ms(d.deadlineAt);
   return {
-    id, code: d.code, title: d.title, description: d.description, type: d.type, priority: d.priority, status: d.status, statusGroup: d.statusGroup ?? groupOf(cfg, d.status),
+    id, remind: d.remind ?? DEFAULT_REMIND, code: d.code, title: d.title, description: d.description, type: d.type, priority: d.priority, status: d.status, statusGroup: d.statusGroup ?? groupOf(cfg, d.status),
     departmentId: d.departmentId ?? null, branchId: d.branchId ?? null, teamId: d.teamId ?? null, teamName: d.teamName ?? '',
     ownerUid: d.ownerUid, ownerName: d.ownerName, assignerUid: d.assignerUid, assignerName: d.assignerName, collaborators: d.collaborators ?? [], createdByName: d.createdByName ?? '',
     customerId: d.customerId ?? null, customerCode: d.customerCode ?? '', customerName: d.customerName ?? '', contractId: d.contractId ?? null, projectId: d.projectId ?? null,
@@ -281,7 +281,7 @@ export async function createTask(c: Ctx, raw: unknown) {
       startAt: at(v.startAt), deadlineAt: at(v.deadlineAt), completedAt: null, cancelledAt: null, estimatedMinutes: v.estimatedMinutes, progress: v.progress,
       checklist: v.checklist.map(text => ({ id: randomUUID().slice(0, 8), text, done: false })),
       links: v.links.map(l => ({ id: randomUUID().slice(0, 8), ...l, addedByUid: c.uid, addedByName: c.name, addedAt: t })),
-      delayReason: '', result: '', reopenCount: 0, reminderLog: {},
+      delayReason: '', result: '', reopenCount: 0, reminderLog: {}, remind: v.remind ?? DEFAULT_REMIND,
       version: 1, createdBy: c.uid, createdByName: c.name, updatedBy: c.uid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), deletedAt: null, deletedBy: null,
     };
     tx.set(ref, doc);
@@ -338,6 +338,12 @@ export async function updateTask(c: Ctx, id: string, raw: unknown) {
       });
     }
     const changes = diffTask(sideOf(d), sideOf(next));
+    const remindText = (r: TaskRemind) => (!r.on ? 'Không nhắc việc' : `Nhắc qua ${[r.email && 'Mail', r.zalo && 'Zalo'].filter(Boolean).join(' + ')}`);
+    const oldRemind = d.remind ?? DEFAULT_REMIND;
+    if (v.remind && remindText(v.remind) !== remindText(oldRemind)) {
+      changes.push({ field: 'remind', label: 'Nhắc việc', from: remindText(oldRemind), to: remindText(v.remind) });
+      update.remind = v.remind;
+    }
     if (!changes.length) return { update: {}, history: null };
     if (changes.some(x => x.field === 'deadlineAt')) update.reminderLog = {}; // đổi deadline: các mốc nhắc được tính lại
     return { update, history: hist(c, 'updated', changes) };
@@ -490,6 +496,7 @@ export async function dueReminders(orgId: string, nowMs = Date.now()): Promise<{
   for (const s of snap.docs) {
     const d = s.data() as TaskDoc, g = d.statusGroup ?? groupOf(cfg, d.status), dl = ms(d.deadlineAt);
     if (d.deletedAt || isTerminal(g) || dl === null) continue;
+    if (d.remind && (!d.remind.on || !d.remind.email)) continue; // người tạo chọn “Không nhắc việc” hoặc chỉ nhắc qua Zalo
     const r = dueReminder(dl, nowMs, cfg.reminderMinutes, d.reminderLog ?? {});
     if (r.send) picked.push({ id: s.id, d, key: r.send, dl });
     if (picked.length >= REMINDER_MAX) break;

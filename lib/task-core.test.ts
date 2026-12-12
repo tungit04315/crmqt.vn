@@ -223,3 +223,13 @@ describe('progressColor', () => {
     assert.equal(_pc(-5), _pc(0)); assert.equal(_pc(150), _pc(100)); assert.equal(_pc(NaN), _pc(0));
   });
 });
+
+import { parseRemind } from './task-core';
+describe('parseRemind', () => { it('có/không nhắc việc và kênh Mail / Zalo', () => {
+  assert.deepEqual(parseRemind(undefined), { ok: true, value: null });
+  assert.deepEqual(parseRemind({ on: false, email: true }), { ok: true, value: { on: false, email: false, zalo: false } });
+  assert.deepEqual(parseRemind({ on: true, email: true, zalo: true }), { ok: true, value: { on: true, email: true, zalo: true } });
+  assert.deepEqual(parseRemind({ on: true, zalo: true }), { ok: true, value: { on: true, email: false, zalo: true } });
+  assert.equal(parseRemind({ on: true }).ok, false); // bật nhắc mà không chọn kênh nào
+  assert.equal(parseRemind({ email: true }).ok, false);
+}); });

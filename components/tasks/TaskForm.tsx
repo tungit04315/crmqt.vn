@@ -6,7 +6,7 @@ import CustomerPicker from '@/components/opportunities/CustomerPicker';
 import { Alert, FormFooter, Group, L, area, inp, newRequestId } from '@/components/ui/form';
 import type { ProjectListData } from '@/types/project';
 import { isOpen } from '@/lib/project-core';
-import { PRIORITIES, PRIORITY_LABEL, type TaskDto, type TaskMeta, type TaskPriority } from '@/types/task';
+import { DEFAULT_REMIND, PRIORITIES, PRIORITY_LABEL, type TaskDto, type TaskMeta, type TaskPriority } from '@/types/task';
 import { errMsg, fromLocalInput, toLocalInput } from './ui';
 
 /** Form tạo / sửa thông tin công việc. Tiến độ, trạng thái, checklist, liên kết khi sửa thực hiện ở trang chi tiết. */
@@ -26,6 +26,7 @@ export default function TaskForm({ meta, initial, onDone, onClose }: { meta: Tas
   useEffect(() => { api<ProjectListData>('/api/projects').then(r => setProjects(r.items.filter(p => isOpen(p.status)))).catch(() => undefined); }, []);
   const [status, setStatus] = useState(meta.config.statuses.filter(s => s.active && s.group !== 'done' && s.group !== 'cancelled').sort((a, b) => a.order - b.order)[0]?.key ?? '');
   const [checklist, setChecklist] = useState(''); const [links, setLinks] = useState<{ title: string; url: string }[]>([]); const [lk, setLk] = useState({ title: '', url: '' });
+  const [remind, setRemind] = useState(initial?.remind ?? DEFAULT_REMIND);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const staff = meta.staff, nameOf = (u: string) => staff.find(s => s.uid === u)?.displayName ?? initial?.collaborators.find(c => c.uid === u)?.name ?? u;
   const startable = meta.config.statuses.filter(s => s.active && s.group !== 'done' && s.group !== 'cancelled').sort((a, b) => a.order - b.order);
@@ -43,7 +44,7 @@ export default function TaskForm({ meta, initial, onDone, onClose }: { meta: Tas
     e.preventDefault(); setErr(''); setBusy(true);
     const payload = {
       title, description, type, priority, ownerUid, collaboratorUids: collab.filter(u => u !== ownerUid), teamId: teamId || null, customerId: customerId || null,
-      contractId: contractId || null, projectId: projectId || null, startAt: fromLocalInput(startAt), deadlineAt: fromLocalInput(deadlineAt), estimatedMinutes: est === '' ? null : Number(est),
+      contractId: contractId || null, projectId: projectId || null, startAt: fromLocalInput(startAt), deadlineAt: fromLocalInput(deadlineAt), estimatedMinutes: est === '' ? null : Number(est), remind,
     };
     try {
       if (edit) { await api(`/api/tasks/${initial!.id}`, { method: 'PATCH', json: { ...payload, version: initial!.version } }); notify.success(`Đã cập nhật công việc “${title.trim()}”.`); onDone(initial!.id); }
@@ -77,9 +78,24 @@ export default function TaskForm({ meta, initial, onDone, onClose }: { meta: Tas
     </Group>
     <Group title="Thời gian">
       <L t="Ngày bắt đầu"><input type="datetime-local" value={startAt} onChange={e => setStartAt(e.target.value)} className={inp} /></L>
-      <L t="Deadline" hint="Hệ thống gửi email nhắc trước hạn theo mốc đã cấu hình."><input type="datetime-local" value={deadlineAt} min={startAt || undefined} onChange={e => setDeadlineAt(e.target.value)} className={inp} /></L>
+      <L t="Deadline" hint="Nhắc trước hạn theo mốc đã cấu hình, nếu bạn bật nhắc việc bên dưới."><input type="datetime-local" value={deadlineAt} min={startAt || undefined} onChange={e => setDeadlineAt(e.target.value)} className={inp} /></L>
       <L t="Thời lượng dự kiến (phút)"><input type="number" min={0} max={100000} value={est} onChange={e => setEst(e.target.value)} className={inp} /></L>
       {!edit && <L t="Trạng thái ban đầu"><select value={status} onChange={e => setStatus(e.target.value)} className={inp}>{startable.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}</select></L>}
+    </Group>
+    <Group title="Nhắc việc">
+      <div className="space-y-2 md:col-span-2">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={remind.on} onClick={() => setRemind(r => (r.on ? r : { on: true, email: true, zalo: false }))}
+            className={`h-10 rounded-md border px-4 text-sm ${remind.on ? 'border-blue-600 bg-blue-50 font-medium text-blue-700' : 'border-slate-200 text-slate-600'}`}>Có nhắc việc</button>
+          <button type="button" aria-pressed={!remind.on} onClick={() => setRemind({ on: false, email: false, zalo: false })}
+            className={`h-10 rounded-md border px-4 text-sm ${!remind.on ? 'border-slate-700 bg-slate-100 font-medium text-slate-800' : 'border-slate-200 text-slate-600'}`}>Không nhắc việc</button>
+        </div>
+        {remind.on ? <div className="flex flex-wrap gap-4 rounded-lg bg-slate-50 p-3 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={remind.email} onChange={e => setRemind(r => ({ ...r, email: e.target.checked }))} />Nhắc qua Mail</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={remind.zalo} onChange={e => setRemind(r => ({ ...r, zalo: e.target.checked }))} />Nhắc qua Zalo</label>
+          {!remind.email && !remind.zalo && <span className="text-xs text-red-500">Chọn ít nhất một kênh.</span>}
+        </div> : <p className="text-xs text-slate-500">Công việc này sẽ không gửi thông báo qua Mail hay Zalo.</p>}
+      </div>
     </Group>
     <Group title="Liên quan">
       <L t="Khách hàng" wide><div className="flex gap-2"><div className="flex-1"><CustomerPicker value={customerId} onChange={setCustomerId} fallbackLabel={initial ? `${initial.customerCode} – ${initial.customerName}` : undefined} /></div>
