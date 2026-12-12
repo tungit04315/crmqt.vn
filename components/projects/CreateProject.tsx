@@ -16,6 +16,7 @@ import { errMsg } from './ui';
 export default function CreateProject() {
   const router = useRouter(), [meta, setMeta] = useState<ProjectMeta | null>(null), [err, setErr] = useState<string | null>(null), [requestId] = useState(newRequestId);
   const [contractId, setContractId] = useState(() => (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('contractId') ?? ''));
+  const [useTemplate, setUseTemplate] = useState(true);
   useEffect(() => { api<ProjectMeta>('/api/projects/meta').then(setMeta).catch(e => setErr(errMsg(e, 'Không tải được dữ liệu.'))); }, []);
   const ct = useMemo(() => meta?.contracts.find(c => c.id === contractId), [meta, contractId]);
   const initial: PFormValue = useMemo(() => ({ name: ct ? `Triển khai ${ct.title}` : '', description: '', managerUid: '', memberUids: [], startDate: ct?.signedDate ?? '', endDate: ct?.endDate ?? '' }), [ct]);
