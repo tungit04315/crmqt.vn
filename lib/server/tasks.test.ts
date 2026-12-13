@@ -269,6 +269,16 @@ describe('cấu hình trạng thái do admin chỉnh', () => {
 describe('nhắc deadline cho Apps Script', () => {
   const NOW = Date.UTC(2026, 10, 10, 2, 0);
   const due = (offsetMs: number, extra: Record<string, unknown> = {}) => mk(mgrA, 'empA', { deadlineAt: ISO(NOW + offsetMs), ...extra });
+  it('“Không nhắc việc” / chỉ Zalo: không đưa vào danh sách thư; bật lại thì có', async () => {
+    const id = await due(23 * H, { remind: { on: false } });
+    assert.equal((await T.dueReminders('org1', NOW)).items.length, 0);
+    await T.updateTask(mgrA, id, { title: 'Việc', ownerUid: 'empA', deadlineAt: ISO(NOW + 23 * H), remind: { on: true, email: true, zalo: false }, version: doc(id).version });
+    assert.equal((await T.dueReminders('org1', NOW)).items.length, 1);
+    await T.updateTask(mgrA, id, { title: 'Việc', ownerUid: 'empA', deadlineAt: ISO(NOW + 23 * H), remind: { on: false }, version: doc(id).version });
+    assert.deepEqual(doc(id).remind, { on: false, email: false, zalo: false }); assert.equal((await T.dueReminders('org1', NOW)).items.length, 0);
+    await T.updateTask(mgrA, id, { title: 'Việc', ownerUid: 'empA', deadlineAt: ISO(NOW + 23 * H), remind: { on: true, zalo: true }, version: doc(id).version });
+    assert.equal((await T.dueReminders('org1', NOW)).items.length, 0);
+  });
   it('trước hạn 24 giờ: gửi cho người thực hiện + phối hợp (không gửi người giao); nội dung đủ để lập thư', async () => {
     const id = await due(23 * H, { collaboratorUids: ['empA2'] });
     const r = await T.dueReminders('org1', NOW); assert.equal(r.items.length, 1);
