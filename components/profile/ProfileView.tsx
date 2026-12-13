@@ -127,17 +127,26 @@ function SecurityCard({ me, email, canChange }: { me: Me; email: string; canChan
 }
 
 function ZaloCard() {
-  const [st, setSt] = useState<{ configured: boolean; linked: boolean } | null>(null), [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null), [busy, setBusy] = useState(false);
-  const load = useCallback(() => api<{ configured: boolean; linked: boolean }>('/api/zalo/link').then(setSt).catch(() => setSt({ configured: false, linked: false })), []);
+  const [st, setSt] = useState<{ configured: boolean; linked: boolean; canSetup: boolean } | null>(null), [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null), [busy, setBusy] = useState(false);
+  const load = useCallback(() => api<{ configured: boolean; linked: boolean; canSetup: boolean }>('/api/zalo/link').then(setSt).catch(() => setSt({ configured: false, linked: false, canSetup: false })), []);
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [load]);
   // Đang chờ người dùng nhắn mã cho bot: hỏi lại trạng thái mỗi 4 giây
   useEffect(() => { if (!code || st?.linked) return; const t = setInterval(() => void load(), 4000); return () => clearInterval(t); }, [code, st?.linked, load]);
   useEffect(() => { if (st?.linked) setCode(null); }, [st?.linked]);
   async function make() { setBusy(true); try { setCode(await api<{ code: string; expiresAt: string }>('/api/zalo/link', { method: 'POST' })); } catch (e) { notify.error(errText(e, 'Không tạo được mã.'), 'Liên kết Zalo'); } finally { setBusy(false); } }
   async function unlink() { setBusy(true); try { await api('/api/zalo/link', { method: 'DELETE' }); notify.success('Đã hủy liên kết Zalo.'); await load(); } catch (e) { notify.error(errText(e, 'Không hủy được.'), 'Liên kết Zalo'); } finally { setBusy(false); } }
+  async function setup() {
+    setBusy(true);
+    try {
+      const r = await api<{ url: string; result: { ok?: boolean; description?: string; verification?: { ok?: boolean } } }>('/api/zalo/setup', { method: 'POST' });
+      if (r.result?.ok === false) notify.error(r.result.description ?? 'Zalo từ chối đăng ký.', 'Đăng ký bot thất bại');
+      else notify.success(r.result?.verification?.ok === false ? 'Đã đăng ký nhưng Zalo chưa gọi được địa chỉ nhận tin. Kiểm tra APP_BASE_URL.' : 'Đã đăng ký bot. Hãy nhắn lại mã cho bot.');
+    } catch (e) { notify.error(errText(e, 'Không đăng ký được.'), 'Đăng ký bot thất bại'); } finally { setBusy(false); }
+  }
   if (!st) return null;
   return (<section className={`${panel} p-6`}>
-    <h2 className="mb-1 text-base font-semibold text-slate-900">Liên kết Zalo</h2>
+    <h2 className="mb-1 flex items-center justify-between text-base font-semibold text-slate-900">Liên kết Zalo
+      {st.canSetup && st.configured && <button type="button" disabled={busy} onClick={() => void setup()} className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50">Đăng ký bot (quản trị)</button>}</h2>
     <p className="mb-3 text-xs text-slate-500">Để nhận nhắc việc qua Zalo (với công việc chọn “Nhắc qua Zalo”).</p>
     {!st.configured ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Hệ thống chưa bật Zalo Bot.</p>
       : st.linked ? <div className="flex flex-wrap items-center gap-3"><span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"><CheckCircle2 size={16} />Đã liên kết Zalo</span>

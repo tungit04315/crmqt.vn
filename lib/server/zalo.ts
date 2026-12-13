@@ -22,9 +22,9 @@ export async function zaloSend(chatId: string, text: string): Promise<boolean> {
   } catch (e) { console.error('[zalo] send', e instanceof Error ? e.message : e); return false; }
 }
 
-export async function zaloStatus(c: Ctx): Promise<{ configured: boolean; linked: boolean }> {
+export async function zaloStatus(c: Ctx): Promise<{ configured: boolean; linked: boolean; canSetup: boolean }> {
   const u = (await adminDb().doc(`users/${c.uid}`).get()).data();
-  return { configured: zaloConfigured(), linked: typeof u?.zaloChatId === 'string' && !!u.zaloChatId };
+  return { configured: zaloConfigured(), linked: typeof u?.zaloChatId === 'string' && !!u.zaloChatId, canSetup: c.role === 'super_admin' || c.role === 'director' };
 }
 export async function createZaloLink(c: Ctx, nowMs = Date.now()): Promise<{ code: string; expiresAt: string }> {
   if (!zaloConfigured()) throw new HttpError(503, 'not-configured', 'Hệ thống chưa cấu hình Zalo Bot.');
