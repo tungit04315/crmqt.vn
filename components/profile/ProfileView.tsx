@@ -40,6 +40,7 @@ export default function ProfileView() {
     </div>
     {me.stats.truncated && <p className="text-xs text-slate-400">Số liệu tính trên 500 công việc gần nhất của bạn.</p>}
     <InfoForm key={p.displayName + p.phoneNumber} me={me} onSaved={async () => { await load(); await refreshProfile(); }} />
+    <ZaloCard />
     <SecurityCard me={me} email={p.email} canChange={p.authProvider === 'password' && !!user} />
   </div>);
 }
@@ -122,5 +123,28 @@ function SecurityCard({ me, email, canChange }: { me: Me; email: string; canChan
         </div>
         <div className="text-right"><button disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-200 px-5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">{busy ? <Loader2 size={15} className="animate-spin" /> : <KeyRound size={15} />}Đổi mật khẩu</button></div>
       </form>}
+  </section>);
+}
+
+function ZaloCard() {
+  const [st, setSt] = useState<{ configured: boolean; linked: boolean } | null>(null), [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null), [busy, setBusy] = useState(false);
+  const load = useCallback(() => api<{ configured: boolean; linked: boolean }>('/api/zalo/link').then(setSt).catch(() => setSt({ configured: false, linked: false })), []);
+  useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [load]);
+  // Đang chờ người dùng nhắn mã cho bot: hỏi lại trạng thái mỗi 4 giây
+  useEffect(() => { if (!code || st?.linked) return; const t = setInterval(() => void load(), 4000); return () => clearInterval(t); }, [code, st?.linked, load]);
+  useEffect(() => { if (st?.linked) setCode(null); }, [st?.linked]);
+  async function make() { setBusy(true); try { setCode(await api<{ code: string; expiresAt: string }>('/api/zalo/link', { method: 'POST' })); } catch (e) { notify.error(errText(e, 'Không tạo được mã.'), 'Liên kết Zalo'); } finally { setBusy(false); } }
+  async function unlink() { setBusy(true); try { await api('/api/zalo/link', { method: 'DELETE' }); notify.success('Đã hủy liên kết Zalo.'); await load(); } catch (e) { notify.error(errText(e, 'Không hủy được.'), 'Liên kết Zalo'); } finally { setBusy(false); } }
+  if (!st) return null;
+  return (<section className={`${panel} p-6`}>
+    <h2 className="mb-1 text-base font-semibold text-slate-900">Liên kết Zalo</h2>
+    <p className="mb-3 text-xs text-slate-500">Để nhận nhắc việc qua Zalo (với công việc chọn “Nhắc qua Zalo”).</p>
+    {!st.configured ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Hệ thống chưa bật Zalo Bot.</p>
+      : st.linked ? <div className="flex flex-wrap items-center gap-3"><span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"><CheckCircle2 size={16} />Đã liên kết Zalo</span>
+        <button type="button" disabled={busy} onClick={() => void unlink()} className="h-9 rounded-lg border border-red-200 px-3 text-sm text-red-600 hover:bg-red-50">Hủy liên kết</button></div>
+      : <div className="space-y-3 text-sm text-slate-700">
+        {code ? <div className="rounded-xl bg-blue-50 p-4"><p>Mở Zalo, tìm bot của công ty và nhắn đúng mã này (có hiệu lực 15 phút):</p>
+          <p className="my-2 font-mono text-3xl font-bold tracking-[0.3em] text-blue-700">{code.code}</p><p className="text-xs text-slate-500">Trang sẽ tự cập nhật khi liên kết xong.</p></div> : null}
+        <button type="button" disabled={busy} onClick={() => void make()} className="inline-flex h-10 items-center gap-2 rounded-md bg-blue-600 px-5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60">{busy && <Loader2 size={15} className="animate-spin" />}{code ? 'Tạo mã mới' : 'Lấy mã liên kết'}</button></div>}
   </section>);
 }
