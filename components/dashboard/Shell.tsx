@@ -34,8 +34,7 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
       { label: 'Cơ hội của tôi', href: '/opportunities/mine' },
       { label: 'Cơ hội thành công', href: '/opportunities/won' },
       { label: 'Cơ hội thất bại', href: '/opportunities/lost' },
-      { label: 'Dự báo & phân tích', href: '/opportunities/forecast' },
-      { label: 'Cấu hình giai đoạn', href: '/opportunities/stages' }] }
+      { label: 'Dự báo & phân tích', href: '/opportunities/forecast' }] }
   : label === 'Sản phẩm & Dịch vụ'
   ? { label, icon, href, children: [
       { label: 'Tất cả sản phẩm & dịch vụ', href: '/products' },
@@ -69,7 +68,7 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
       { label: 'Quản lý thanh lý', href: '/contracts/liquidations' },
       { label: 'Lịch sử gia hạn', href: '/contracts/renewal-history' }] }
   : label === 'Cài đặt'
-  ? { label, icon, href, children: [{ label: 'Thông tin doanh nghiệp', href: '/settings/company' }, { label: 'Tài khoản & Phân quyền', href: '/settings/users' }, { label: 'Phòng ban', href: '/settings/departments' }, { label: 'Cấu hình công việc', href: '/settings/tasks' }, { label: 'Mẫu dự án', href: '/settings/project-templates' }] }
+  ? { label, icon, href, children: [{ label: 'Thông tin doanh nghiệp', href: '/settings/company' }, { label: 'Tài khoản & Phân quyền', href: '/settings/users' }, { label: 'Phòng ban', href: '/settings/departments' }, { label: 'Cấu hình công việc', href: '/settings/tasks' }, { label: 'Giai đoạn bán hàng', href: '/settings/sales-stages' }, { label: 'Mẫu dự án', href: '/settings/project-templates' }] }
   : { label, icon, href });
 
 // Khớp theo đường dẫn; mục con có đường dẫn dài hơn sẽ được ưu tiên
@@ -92,7 +91,7 @@ export function Sidebar({ collapsed, open, onClose }: { collapsed: boolean; open
     .filter(i => i.label !== 'Thu chi & Công nợ' || (!!profile && RECV_VIEW_ROLES.includes(profile.role)))
     .map(i => (i.label === 'Cài đặt' && !salesRole ? { ...i, children: undefined } : i))
     // "Cấu hình công việc" chỉ Quản trị viên (máy chủ vẫn kiểm tra lại ở mọi API)
-    .map(i => (i.label === 'Cài đặt' ? { ...i, children: i.children?.filter(c => (c.href !== '/settings/tasks' || profile?.role === 'super_admin') && (c.href !== '/settings/project-templates' || profile?.role === 'super_admin' || profile?.role === 'director')) } : i))
+    .map(i => (i.label === 'Cài đặt' ? { ...i, children: i.children?.filter(c => (c.href !== '/settings/tasks' || profile?.role === 'super_admin') && (c.href !== '/settings/sales-stages' || ['super_admin', 'director', 'manager'].includes(profile?.role ?? '')) && (c.href !== '/settings/project-templates' || profile?.role === 'super_admin' || profile?.role === 'director')) } : i))
   const kids = (i: Item) => i.children?.map(c => c.href) ?? [];
   const childActive = (i: Item) => !!i.children?.some(c => hit(path, c.href, kids(i)));
 
