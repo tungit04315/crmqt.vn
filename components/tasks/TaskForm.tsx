@@ -86,11 +86,11 @@ export default function TaskForm({ meta, initial, onDone, onClose }: { meta: Tas
       <div className="space-y-2 md:col-span-2">
         <div className="flex flex-wrap gap-2">
           <button type="button" aria-pressed={remind.on} onClick={() => setRemind(r => (r.on ? r : { on: true, email: true, zalo: false }))}
-            className={`h-10 rounded-md border px-4 text-sm ${remind.on ? 'border-blue-600 bg-blue-50 font-medium text-blue-700' : 'border-slate-200 text-slate-600'}`}>Có nhắc việc</button>
+            className={`h-10 rounded-lg border px-4 text-sm shadow-sm transition ${remind.on ? 'border-blue-600 bg-blue-600 font-semibold text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}>Có nhắc việc</button>
           <button type="button" aria-pressed={!remind.on} onClick={() => setRemind({ on: false, email: false, zalo: false })}
-            className={`h-10 rounded-md border px-4 text-sm ${!remind.on ? 'border-slate-700 bg-slate-100 font-medium text-slate-800' : 'border-slate-200 text-slate-600'}`}>Không nhắc việc</button>
+            className={`h-10 rounded-lg border px-4 text-sm shadow-sm transition ${!remind.on ? 'border-slate-700 bg-slate-700 font-semibold text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}>Không nhắc việc</button>
         </div>
-        {remind.on ? <div className="flex flex-wrap gap-4 rounded-lg bg-slate-50 p-3 text-sm">
+        {remind.on ? <div className="flex flex-wrap gap-5 rounded-lg border border-blue-100 bg-blue-50/60 p-3 text-sm font-medium text-slate-700">
           <label className="flex items-center gap-2"><input type="checkbox" checked={remind.email} onChange={e => setRemind(r => ({ ...r, email: e.target.checked }))} />Nhắc qua Mail</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={remind.zalo} onChange={e => setRemind(r => ({ ...r, zalo: e.target.checked }))} />Nhắc qua Zalo</label>
           {!remind.email && !remind.zalo && <span className="text-xs text-red-500">Chọn ít nhất một kênh.</span>}

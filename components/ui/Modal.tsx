@@ -29,8 +29,8 @@ export function Modal({ title, onClose, children, wide, hideScroll }: { title: s
   }, []);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={tid}>
-      <div ref={panel} tabIndex={-1} className={`spatial-in modal-scroll max-h-[92vh] w-full rounded-3xl ${hideScroll ? 'modal-noscroll overflow-y-hidden' : 'overflow-y-auto'} border border-white/60 bg-white/85 p-6 shadow-2xl outline-none backdrop-blur-2xl ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
-        <div className="mb-4 flex items-center justify-between"><h2 id={tid} className="text-lg font-bold">{title}</h2><button onClick={onClose} aria-label="Đóng" className="rounded-full p-1.5 text-slate-500 transition hover:bg-slate-900/5 hover:text-slate-800"><X size={18} /></button></div>{children}
+      <div ref={panel} tabIndex={-1} className={`spatial-in modal-scroll max-h-[92vh] w-full rounded-3xl ${hideScroll ? 'modal-noscroll overflow-y-hidden' : 'overflow-y-auto'} border border-slate-200/70 bg-white shadow-2xl shadow-slate-900/20 outline-none ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-4 backdrop-blur"><h2 id={tid} className="text-lg font-bold text-slate-900">{title}</h2><button onClick={onClose} aria-label="Đóng" className="rounded-full p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"><X size={18} /></button></div><div className="p-6">{children}</div>
       </div>
     </div>
   );
