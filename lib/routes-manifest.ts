@@ -90,6 +90,7 @@ export const ROUTE_PATTERNS: string[] = [
   "/settings",
   "/settings/company",
   "/settings/departments",
+  "/settings/payroll",
   "/settings/project-templates",
   "/settings/sales-stages",
   "/settings/tasks",
