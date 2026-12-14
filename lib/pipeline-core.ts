@@ -5,10 +5,12 @@ import type { OppStatus } from './opportunity-core';
 export interface Stage { id: string; name: string; color: string; probability: number; requireValue: boolean; requireCloseDate: boolean; requireDescription: boolean }
 export interface PipelineConfig { stages: Stage[]; allowSkip: boolean; backwardRequiresNote: boolean; version: number }
 const S = (id: string, name: string, color: string, probability: number, extra: Partial<Stage> = {}): Stage => ({ id, name, color, probability, requireValue: false, requireCloseDate: false, requireDescription: false, ...extra });
-/** Cấu hình mặc định khi tổ chức chưa tự cấu hình. Mã giai đoạn đầu tiên là "new" để khớp dữ liệu Phase 01. */
+/** Cấu hình mặc định khi tổ chức chưa tự cấu hình. Giữ nguyên mã các giai đoạn cũ (new, contacted, consulting, quoting, negotiating) để cơ hội đang có không bị mất giai đoạn. */
 export const DEFAULT_CONFIG: PipelineConfig = {
-  stages: [S('new', 'Mới', '#3b82f6', 10), S('contacted', 'Đã liên hệ', '#06b6d4', 20), S('consulting', 'Đang tư vấn', '#10b981', 40),
-    S('quoting', 'Gửi báo giá', '#8b5cf6', 60, { requireValue: true }), S('negotiating', 'Đàm phán', '#f59e0b', 80, { requireValue: true, requireCloseDate: true })],
+  stages: [S('new', 'Mới tiếp nhận', '#3b82f6', 5), S('contacted', 'Đã liên hệ', '#06b6d4', 10), S('survey', 'Khảo sát & xác định nhu cầu', '#10b981', 20),
+    S('consulting', 'Tư vấn giải pháp / Demo', '#8b5cf6', 35), S('quoting', 'Gửi đề xuất & báo giá', '#f59e0b', 50, { requireValue: true }),
+    S('negotiating', 'Đàm phán & thương lượng', '#ec4899', 75, { requireValue: true, requireCloseDate: true }),
+    S('awaiting_sign', 'Chờ ký hợp đồng / Thanh toán', '#ef4444', 90, { requireValue: true, requireCloseDate: true })],
   allowSkip: true, backwardRequiresNote: true, version: 0,
 };
 export const STAGE_COLORS = ['#3b82f6', '#06b6d4', '#10b981', '#8b5cf6', '#f59e0b', '#ef4444', '#ec4899', '#64748b'];
