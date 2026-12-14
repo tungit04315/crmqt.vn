@@ -3,6 +3,6 @@ export const menu = [
   ['Tổng quan','LayoutDashboard','/dashboard'],['Khách hàng','Users','/customers'],['Cơ hội bán hàng','Filter','/opportunities'],
   ['KPI','Gauge','/kpi'],['Công việc','ClipboardList','/tasks'],['Doanh số','BarChart3','/sales'],['Hợp đồng','FileText','/contracts'],
   ['Báo giá & Đơn hàng','Receipt','/quotations'],['Dự án triển khai','FolderKanban','/projects'],['Chăm sóc khách hàng','Headphones','/care'],
-  ['Sản phẩm & Dịch vụ','Package','/products'],['Thu chi & Công nợ','Wallet','/finance'],['Nhân sự & Phòng ban','Building2','/hr'],
+  ['Sản phẩm & Dịch vụ','Package','/products'],['Thu chi & Công nợ','Wallet','/finance'],['Nhân sự & Phòng ban','Building2','/hr'],['Chấm công','Clock','/attendance'],
   ['Báo cáo & Phân tích','PieChart','/reports'],['Thông báo & Lịch','CalendarDays','/notifications'],['Cài đặt','Settings','/settings'],
 ] as const;

@@ -1,6 +1,7 @@
 // TỰ SINH bởi scripts/gen-routes.mjs (chạy tự động trước dev/build) — đừng sửa tay.
 export const ROUTE_PATTERNS: string[] = [
   "/",
+  "/attendance",
   "/auth/action",
   "/care",
   "/care/tickets",
