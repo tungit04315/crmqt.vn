@@ -40,11 +40,24 @@ interface TicketDoc {
 
 // ---------------------------------------------------------------- Dữ liệu gốc & tra cứu
 async function loadRef<T extends { id: string; name: string }>(name: 'departments' | 'supportCategories', orgId: string): Promise<T[]> {
-  const s = await adminDb().collection(name).where('organizationId', '==', orgId).where('status', '==', 'active').get();
-  return s.docs.map(d => ({ id: d.id, name: (d.data().name as string) ?? d.id, order: (d.data().order as number) ?? 999 })).sort((a, b) => a.order - b.order).map(({ id, name }) => ({ id, name }) as T);
+  // Chỉ lọc theo tổ chức; bản ghi thiếu trường `status` (tạo từ phân hệ khác) vẫn tính là đang dùng, chỉ loại bản ghi đặt rõ 'inactive'.
+  const s = await adminDb().collection(name).where('organizationId', '==', orgId).get();
+  return s.docs.filter(d => d.data().status !== 'inactive').map(d => ({ id: d.id, name: (d.data().name as string) ?? d.id, order: (d.data().order as number) ?? 999 })).sort((a, b) => a.order - b.order).map(({ id, name }) => ({ id, name }) as T);
 }
 const loadDepartments = (orgId: string) => loadRef<DepartmentDto>('departments', orgId);
-const loadCategories = (orgId: string) => loadRef<CategoryDto>('supportCategories', orgId);
+const DEFAULT_CATEGORIES = [
+  { id: 'ky-thuat', name: 'Hỗ trợ kỹ thuật' }, { id: 'su-dung', name: 'Tư vấn sử dụng' }, { id: 'bao-hanh', name: 'Bảo hành' },
+  { id: 'thanh-toan', name: 'Thanh toán – chi phí' }, { id: 'hop-dong', name: 'Hợp đồng' }, { id: 'khac', name: 'Khác' },
+];
+/** Danh mục yêu cầu hỗ trợ; tổ chức chưa có danh mục nào thì tự tạo bộ mặc định (ID cố định, chạy lại không tạo trùng). */
+async function loadCategories(orgId: string): Promise<CategoryDto[]> {
+  const list = await loadRef<CategoryDto>('supportCategories', orgId);
+  if (list.length) return list;
+  const db = adminDb(), batch = db.batch();
+  DEFAULT_CATEGORIES.forEach((x, i) => batch.set(db.doc(`supportCategories/${orgId}_${x.id}`), { organizationId: orgId, name: x.name, status: 'active', order: i + 1 }, { merge: true }));
+  await batch.commit();
+  return DEFAULT_CATEGORIES.map(x => ({ id: `${orgId}_${x.id}`, name: x.name }) as CategoryDto);
+}
 async function requireDepartment(orgId: string, id: string) {
   const d = (await loadDepartments(orgId)).find(x => x.id === id);
   if (!d) throw new HttpError(400, 'bad-department', 'Phòng ban không tồn tại hoặc đã ngừng sử dụng.');

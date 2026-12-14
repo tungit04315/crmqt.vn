@@ -29,7 +29,7 @@ const tone = { blue: 'bg-blue-50 text-blue-600', emerald: 'bg-emerald-50 text-em
 const Group = ({ title, hint, icon: Icon, color = 'blue', children }: { title: string; hint?: string; icon: LucideIcon; color?: keyof typeof tone; children: React.ReactNode }) => <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
   <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5"><span className={`grid h-9 w-9 place-items-center rounded-xl ${tone[color]}`}><Icon size={18} /></span><div><h3 className="text-sm font-semibold text-slate-900">{title}</h3>{hint && <p className="text-xs text-slate-500">{hint}</p>}</div></div>
   <div className="p-5">{children}</div></section>;
-const L = ({ t, children, wide }: { t: string; children: React.ReactNode; wide?: boolean }) => <label className={`block text-xs font-semibold text-slate-700 ${wide ? 'md:col-span-2' : ''}`}>{t}<div className="mt-1">{children}</div></label>;
+const L = ({ t, children, wide }: { t: string; children: React.ReactNode; wide?: boolean }) => <label className={`block text-xs font-semibold text-slate-700 ${wide ? 'md:col-span-2' : ''}`}>{t}<div className="mt-1 font-normal">{children}</div></label>;
 
 export default function QuotationForm({ initial, defaultCustomerId, defaultOpportunityId }: { initial?: QuotationDetail; defaultCustomerId?: string; defaultOpportunityId?: string }) {
   const { profile } = useAuth(); const router = useRouter(); const requestId = useRef(newId());
