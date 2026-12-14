@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import type { CategoryDto, ItemDto } from '@/types/catalog';
 import type { DiscountKind, DiscountPolicyDto } from '@/types/pricing';
-import { Alert, area, FormFooter, fmtNum, Group, inp, L, newRequestId } from '@/components/ui/form';
+import { BadgePercent, CalendarRange, FileText, Layers, Loader2, Percent, Banknote } from 'lucide-react';
+import { Alert, area, fmtNum, FormCard, inp, L, newRequestId } from '@/components/ui/form';
+import { panel } from '@/components/ui/kit';
 import { errMsg, useApiData } from '@/components/catalog/shared';
 import { GroupChips, ItemPicker, useGroupList } from './shared';
 
@@ -31,19 +33,43 @@ export default function DiscountForm({ initial }: { initial?: DiscountPolicyDto 
     } catch (x) { setErr(errMsg(x, 'Không lưu được chính sách.')); setBusy(false); }
   }
   const tgCat = (id: string) => setCatIds(c => (c.includes(id) ? c.filter(x => x !== id) : [...c, id]));
+  const num = kind === 'percent' ? Number(value.replace(',', '.')) : Number(value), shown = !value || !Number.isFinite(num) ? '—' : kind === 'percent' ? `${num}%` : `${Math.round(num).toLocaleString('vi-VN')} ₫`;
+  const chip = (on: boolean) => `flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${on ? 'border-blue-600 bg-blue-600 text-white shadow-sm' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`;
+  const seg = (on: boolean) => `flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border text-sm font-medium transition ${on ? 'border-blue-600 bg-blue-600 text-white shadow-sm' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`;
   return (<form onSubmit={submit} className="space-y-4" noValidate>{err && <Alert>{err}</Alert>}
-    <Group title="Thông tin chung"><L t="Mã"><input className={`${inp} bg-slate-50`} value={initial?.code ?? 'Tự động'} readOnly /></L>
-      <L t="Trạng thái"><select className={inp} value={status} onChange={e => setStatus(e.target.value as 'active' | 'inactive')}><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hoạt động</option></select></L>
-      <L t="Tên chính sách *" wide><input className={inp} value={name} onChange={e => setName(e.target.value)} maxLength={150} autoFocus /></L>
-      <L t="Mô tả" wide><textarea className={area} value={description} onChange={e => setDesc(e.target.value)} maxLength={500} /></L></Group>
-    <Group title="Mức chiết khấu"><L t="Loại"><select className={inp} value={kind} onChange={e => { setKind(e.target.value as DiscountKind); setValue(''); }}><option value="percent">Phần trăm (%)</option><option value="amount">Số tiền (VND)</option></select></L>
-      <L t={kind === 'percent' ? 'Giá trị (%) *' : 'Số tiền (VND) *'}>{kind === 'percent' ? <input inputMode="decimal" aria-label="Giá trị" className={inp} value={value} onChange={e => setValue(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))} /> : <input inputMode="numeric" aria-label="Giá trị" className={inp} value={fmtNum(value)} onChange={e => setValue(e.target.value.replace(/\D/g, '').slice(0, 12))} />}</L>
-      <L t="Giá trị đơn hàng tối thiểu (VND)" hint="Để trống nếu không yêu cầu."><input inputMode="numeric" className={inp} value={fmtNum(min)} onChange={e => setMin(e.target.value.replace(/\D/g, '').slice(0, 13))} /></L>
-      <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" className="accent-blue-600" checked={stackable} onChange={e => setStack(e.target.checked)} />Cho phép cộng dồn với chính sách khác</label>
-      <p className="text-xs text-slate-400 md:col-span-2">Chính sách không cộng dồn: hệ thống chỉ chọn một chính sách có mức giảm lớn nhất. Chính sách cộng dồn được áp dụng thêm.</p></Group>
-    <Group title="Hiệu lực và phạm vi"><L t="Ngày bắt đầu"><input type="date" className={inp} value={startDate} onChange={e => setStart(e.target.value)} /></L><L t="Ngày kết thúc"><input type="date" className={inp} value={endDate} onChange={e => setEnd(e.target.value)} /></L>
-      <div className="md:col-span-2"><div className="mb-1 text-xs font-medium text-slate-600">Nhóm khách hàng (để trống = tất cả khách hàng)</div><GroupChips groups={groups} value={groupIds} onChange={setGroupIds} /></div>
-      <div className="md:col-span-2"><div className="mb-1 text-xs font-medium text-slate-600">Nhóm sản phẩm / dịch vụ (để trống = tất cả)</div>{cats.length === 0 ? <p className="text-xs text-slate-400">Chưa có nhóm hàng nào.</p> : <div className="flex flex-wrap gap-2">{cats.map(c => <label key={c.id} className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-xs ${catIds.includes(c.id) ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600'}`}><input type="checkbox" className="accent-blue-600" checked={catIds.includes(c.id)} onChange={() => tgCat(c.id)} />{c.name}</label>)}</div>}</div>
-      <div className="md:col-span-2"><div className="mb-1 text-xs font-medium text-slate-600">Mặt hàng cụ thể (để trống = tất cả)</div><ItemPicker value={items} onChange={setItems} /></div></Group>
-    <FormFooter busy={busy} label={initial ? 'Lưu thay đổi' : 'Tạo chính sách'} onClose={() => router.back()} /></form>);
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="space-y-4">
+        <FormCard icon={FileText} title="Thông tin chung" sub="Tên và mô tả chính sách">
+          <L t="Tên chính sách *" wide><input className={inp} value={name} onChange={e => setName(e.target.value)} maxLength={150} autoFocus placeholder="Ví dụ: Ưu đãi khách hàng thân thiết" /></L>
+          <L t="Mô tả" wide><textarea className={`${area} min-h-[100px]`} value={description} onChange={e => setDesc(e.target.value)} maxLength={500} /></L>
+        </FormCard>
+        <FormCard icon={CalendarRange} title="Hiệu lực" sub="Để trống ngày nếu áp dụng liên tục" tone="emerald">
+          <L t="Ngày bắt đầu"><input type="date" className={inp} value={startDate} onChange={e => setStart(e.target.value)} /></L>
+          <L t="Ngày kết thúc"><input type="date" className={inp} value={endDate} onChange={e => setEnd(e.target.value)} /></L>
+        </FormCard>
+        <FormCard icon={Layers} title="Phạm vi áp dụng" sub="Để trống một mục nghĩa là áp dụng cho tất cả" tone="violet">
+          <div className="md:col-span-2"><div className="mb-2 text-xs font-semibold text-slate-700">Nhóm khách hàng</div><GroupChips groups={groups} value={groupIds} onChange={setGroupIds} /></div>
+          <div className="md:col-span-2"><div className="mb-2 text-xs font-semibold text-slate-700">Nhóm sản phẩm / dịch vụ</div>{cats.length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Chưa có nhóm hàng nào.</p> : <div className="flex flex-wrap gap-2">{cats.map(c => <label key={c.id} className={chip(catIds.includes(c.id))}><input type="checkbox" className="sr-only" checked={catIds.includes(c.id)} onChange={() => tgCat(c.id)} />{c.name}</label>)}</div>}</div>
+          <div className="md:col-span-2"><div className="mb-2 text-xs font-semibold text-slate-700">Mặt hàng cụ thể</div><ItemPicker value={items} onChange={setItems} /></div>
+        </FormCard>
+      </div>
+      <div className="space-y-4 lg:sticky lg:top-4">
+        <section className={`${panel} overflow-hidden`}>
+          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-4 text-white"><div className="flex items-center gap-2 text-xs text-blue-100"><BadgePercent size={15} />{initial ? initial.code : 'Mã tự động'}</div>
+            <div className="mt-1 text-3xl font-bold tracking-tight">{shown}</div><div className="mt-0.5 text-xs text-blue-100">{stackable ? 'Cộng dồn với chính sách khác' : 'Không cộng dồn'}</div></div>
+          <div className="space-y-4 p-5">
+            <div><div className="mb-1.5 text-xs font-semibold text-slate-700">Loại chiết khấu</div>
+              <div className="flex gap-2"><button type="button" aria-pressed={kind === 'percent'} className={seg(kind === 'percent')} onClick={() => { setKind('percent'); setValue(''); }}><Percent size={15} />Phần trăm</button>
+                <button type="button" aria-pressed={kind === 'amount'} className={seg(kind === 'amount')} onClick={() => { setKind('amount'); setValue(''); }}><Banknote size={15} />Số tiền</button></div></div>
+            <L t={kind === 'percent' ? 'Giá trị (%) *' : 'Số tiền (VND) *'}><div className="relative">{kind === 'percent' ? <input inputMode="decimal" aria-label="Giá trị" className={`${inp} pr-10 text-right text-base font-semibold`} value={value} onChange={e => setValue(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))} /> : <input inputMode="numeric" aria-label="Giá trị" className={`${inp} pr-14 text-right text-base font-semibold`} value={fmtNum(value)} onChange={e => setValue(e.target.value.replace(/\D/g, '').slice(0, 12))} />}
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">{kind === 'percent' ? '%' : 'VND'}</span></div></L>
+            <L t="Đơn hàng tối thiểu (VND)"><input inputMode="numeric" className={`${inp} text-right`} value={fmtNum(min)} placeholder="Không yêu cầu" onChange={e => setMin(e.target.value.replace(/\D/g, '').slice(0, 13))} /></L>
+            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-medium text-slate-700"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-blue-600" checked={stackable} onChange={e => setStack(e.target.checked)} /><span>Cho phép cộng dồn<span className="block text-xs font-normal text-slate-500">Nếu tắt, hệ thống chỉ chọn một chính sách có mức giảm lớn nhất. Chính sách cộng dồn được áp dụng thêm.</span></span></label>
+            <L t="Trạng thái"><select className={inp} value={status} onChange={e => setStatus(e.target.value as 'active' | 'inactive')}><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hoạt động</option></select></L>
+          </div>
+        </section>
+        <div className="flex gap-2"><button type="button" onClick={() => router.back()} className="h-11 flex-1 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button disabled={busy} className="flex h-11 flex-[2] items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-70">{busy && <Loader2 size={15} className="animate-spin" />}{initial ? 'Lưu thay đổi' : 'Tạo chính sách'}</button></div>
+      </div>
+    </div></form>);
 }

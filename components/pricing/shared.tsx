@@ -18,8 +18,8 @@ export function GroupChips({ groups, value, onChange }: { groups: { groupId: str
   if (groups === null) return <p className="text-xs text-slate-400">Đang tải nhóm…</p>;
   if (!groups.length) return <p className="text-xs text-slate-400">Chưa có nhóm khách hàng nào.</p>;
   const tg = (id: string) => onChange(value.includes(id) ? value.filter(x => x !== id) : [...value, id]);
-  return <div className="flex flex-wrap gap-2">{groups.map(g => <label key={g.groupId} className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-xs ${value.includes(g.groupId) ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600'}`}>
-    <input type="checkbox" className="accent-blue-600" checked={value.includes(g.groupId)} onChange={() => tg(g.groupId)} />{g.groupName}</label>)}</div>;
+  return <div className="flex flex-wrap gap-2">{groups.map(g => <label key={g.groupId} className={`flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${value.includes(g.groupId) ? 'border-blue-600 bg-blue-600 text-white shadow-sm' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}>
+    <input type="checkbox" className="sr-only" checked={value.includes(g.groupId)} onChange={() => tg(g.groupId)} />{g.groupName}</label>)}</div>;
 }
 /** Chọn một hoặc nhiều mặt hàng (đang kinh doanh) bằng cách tìm theo mã / tên. */
 export function ItemPicker({ value, onChange, single }: { value: ItemDto[]; onChange: (v: ItemDto[]) => void; single?: boolean }) {
