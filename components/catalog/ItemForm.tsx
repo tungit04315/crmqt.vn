@@ -5,18 +5,10 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { ITEM_STATUS_LABEL, TYPE_LABEL } from '@/lib/catalog-core';
 import type { CategoryDto, CatalogType, ItemDto, TaxRateDto, UnitDto } from '@/types/catalog';
-import { Banknote, FileText, Info, Loader2, NotebookPen, Package, Wrench, type LucideIcon } from 'lucide-react';
-import { Alert, area, fmtNum, inp, L, newRequestId } from '@/components/ui/form';
+import { Banknote, FileText, Info, Loader2, NotebookPen, Package, Wrench } from 'lucide-react';
+import { Alert, area, fmtNum, FormCard, inp, L, newRequestId } from '@/components/ui/form';
 import { panel } from '@/components/ui/kit';
 import { Denied, errMsg, money, useApiData } from './shared';
-
-function Card({ icon: Icon, title, sub, tone = 'blue', children }: { icon: LucideIcon; title: string; sub?: string; tone?: 'blue' | 'emerald' | 'amber' | 'slate'; children: React.ReactNode }) {
-  const c = { blue: 'bg-blue-50 text-blue-600', emerald: 'bg-emerald-50 text-emerald-600', amber: 'bg-amber-50 text-amber-600', slate: 'bg-slate-100 text-slate-600' }[tone];
-  return (<section className={`${panel} overflow-hidden`}>
-    <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5"><span className={`grid h-9 w-9 place-items-center rounded-xl ${c}`}><Icon size={18} /></span>
-      <div><h2 className="text-sm font-semibold text-slate-900">{title}</h2>{sub && <p className="text-xs text-slate-500">{sub}</p>}</div></div>
-    <div className="grid gap-4 p-5 md:grid-cols-2">{children}</div></section>);
-}
 
 /** PS-02 / PS-03: thêm hoặc sửa sản phẩm / dịch vụ. Giá chỉ nhập khi tạo; sau đó đổi giá qua quy trình đổi giá. */
 export default function ItemForm({ type, initial }: { type?: CatalogType; initial?: ItemDto }) {
@@ -48,20 +40,20 @@ export default function ItemForm({ type, initial }: { type?: CatalogType; initia
     {(err || cats.err || units.err) && <Alert>{err ?? cats.err ?? units.err}</Alert>}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-4">
-        <Card icon={Info} title="Thông tin chung" sub={`Tên, nhóm và mã định danh của ${noun}`}>
+        <FormCard icon={Info} title="Thông tin chung" sub={`Tên, nhóm và mã định danh của ${noun}`}>
           <L t={`Tên ${noun} *`} wide><input className={inp} value={name} onChange={e => setName(e.target.value)} maxLength={200} autoFocus placeholder={t === 'product' ? 'Ví dụ: Thẻ NFC cao cấp' : 'Ví dụ: Thiết kế website trọn gói'} /></L>
           <L t={`Nhóm ${noun} *`}><select className={inp} value={categoryId} onChange={e => setCategoryId(e.target.value)}><option value="">{ready ? '— Chọn nhóm —' : 'Đang tải…'}</option>{catOpts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
             {ready && !catOpts.length && <span className="mt-1 block font-normal text-amber-600">Chưa có nhóm. <Link href={t === 'product' ? '/products/product-groups' : '/products/service-groups'} className="underline">Tạo nhóm trước</Link>.</span>}</L>
           <L t="Đơn vị tính *"><select className={inp} value={unitId} onChange={e => setUnitId(e.target.value)}><option value="">{ready ? '— Chọn đơn vị —' : 'Đang tải…'}</option>{unitOpts.map(u => <option key={u.id} value={u.id}>{u.name} ({u.symbol})</option>)}</select>
             {ready && !unitOpts.length && <span className="mt-1 block font-normal text-amber-600">Chưa có đơn vị. <Link href="/products/units" className="underline">Tạo đơn vị trước</Link>.</span>}</L>
-        </Card>
-        <Card icon={FileText} title="Mô tả" sub="Hiển thị trong báo giá và trang chi tiết" tone="emerald">
+        </FormCard>
+        <FormCard icon={FileText} title="Mô tả" sub="Hiển thị trong báo giá và trang chi tiết" tone="emerald">
           <L t="Mô tả ngắn" wide><input className={inp} value={shortDescription} onChange={e => setShort(e.target.value)} maxLength={300} placeholder="Một câu giới thiệu ngắn gọn" /></L>
           <L t="Mô tả chi tiết" wide><textarea className={`${area} min-h-[130px]`} value={description} onChange={e => setDesc(e.target.value)} maxLength={5000} /></L>
-        </Card>
-        <Card icon={NotebookPen} title="Ghi chú nội bộ" sub="Chỉ nhân viên thấy, không hiện cho khách" tone="slate">
+        </FormCard>
+        <FormCard icon={NotebookPen} title="Ghi chú nội bộ" sub="Chỉ nhân viên thấy, không hiện cho khách" tone="slate">
           <L t="Ghi chú" wide><textarea className={area} value={note} onChange={e => setNote(e.target.value)} maxLength={1000} /></L>
-        </Card>
+        </FormCard>
       </div>
       <div className="space-y-4 lg:sticky lg:top-4">
         <section className={`${panel} overflow-hidden`}>

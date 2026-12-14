@@ -8,7 +8,9 @@ import { LIST_TYPE_LABEL } from '@/lib/price-list-core';
 import type { PriceListDto, PriceListType } from '@/types/price-list';
 import type { CustomerGroup } from '@/types/group';
 import type { ActiveStatus } from '@/types/catalog';
-import { Alert, area, FormFooter, Group, inp, L, newRequestId } from '@/components/ui/form';
+import { CalendarRange, FileText, Loader2, Tags, Users } from 'lucide-react';
+import { Alert, area, FormCard, inp, L, newRequestId } from '@/components/ui/form';
+import { panel } from '@/components/ui/kit';
 import { errMsg } from '@/components/catalog/shared';
 
 /** Tạo / sửa bảng giá. Giá của từng mặt hàng được thiết lập ở trang chi tiết sau khi lưu. */
@@ -31,20 +33,40 @@ export default function PriceListForm({ initial }: { initial?: PriceListDto }) {
   }
   const toggle = (id: string) => setGroupIds(g => (g.includes(id) ? g.filter(x => x !== id) : [...g, id]));
   return (<form onSubmit={submit} className="space-y-4" noValidate>{err && <Alert>{err}</Alert>}
-    <Group title="Thông tin chung"><div className="grid gap-3 md:grid-cols-2">
-      <L t="Mã"><input className={`${inp} bg-slate-50`} value={initial?.code ?? 'Tự động'} readOnly /></L><L t="Tiền tệ"><input className={`${inp} bg-slate-50`} value="VND" readOnly /></L>
-      <L t="Tên bảng giá *" wide><input className={inp} value={name} onChange={e => setName(e.target.value)} maxLength={150} autoFocus /></L>
-      <L t="Loại bảng giá"><select className={inp} value={type} onChange={e => setType(e.target.value as PriceListType)}>{Object.entries(LIST_TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></L>
-      <L t="Trạng thái"><select className={inp} value={status} onChange={e => setStatus(e.target.value as ActiveStatus)}><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hoạt động</option></select></L>
-      <L t="Mô tả" wide><textarea className={area} value={description} onChange={e => setDesc(e.target.value)} maxLength={500} /></L></div></Group>
-    <Group title="Hiệu lực và phạm vi"><div className="grid gap-3 md:grid-cols-2">
-      <L t="Ngày bắt đầu" hint="Để trống nếu có hiệu lực ngay."><input type="date" className={inp} value={startDate} onChange={e => setStart(e.target.value)} /></L>
-      <L t="Ngày kết thúc" hint="Để trống nếu không giới hạn."><input type="date" className={inp} value={endDate} onChange={e => setEnd(e.target.value)} /></L>
-      <L t="Phạm vi áp dụng" wide hint="Ví dụ: khu vực, kênh bán hàng, đối tượng."><input className={inp} value={scopeNote} onChange={e => setScope(e.target.value)} maxLength={200} /></L>
-      <div className="md:col-span-2"><div className="mb-1 text-xs font-medium text-slate-600">Nhóm khách hàng áp dụng</div>
-        {groups === null ? <p className="text-xs text-slate-400">Đang tải nhóm…</p> : groups.length === 0 ? <p className="text-xs text-slate-400">Chưa có nhóm khách hàng nào.</p>
-          : <div className="flex flex-wrap gap-2">{groups.map(g => <label key={g.id} className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-xs ${groupIds.includes(g.id) ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600'}`}>
-            <input type="checkbox" className="accent-blue-600" checked={groupIds.includes(g.id)} onChange={() => toggle(g.id)} />{g.name}</label>)}</div>}
-        <p className="mt-1 text-xs text-slate-400">Để trống nếu bảng giá không giới hạn theo nhóm. Quy tắc chọn giá khi khách thuộc nhiều nhóm sẽ thiết lập ở bước giá theo nhóm.</p></div></div></Group>
-    <FormFooter busy={busy} label={initial ? 'Lưu thay đổi' : 'Tạo bảng giá'} onClose={() => router.back()} /></form>);
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="space-y-4">
+        <FormCard icon={FileText} title="Thông tin chung" sub="Tên, loại và mô tả bảng giá">
+          <L t="Tên bảng giá *" wide><input className={inp} value={name} onChange={e => setName(e.target.value)} maxLength={150} autoFocus placeholder="Ví dụ: Bảng giá dịch vụ SEO 2027" /></L>
+          <L t="Loại bảng giá"><select className={inp} value={type} onChange={e => setType(e.target.value as PriceListType)}>{Object.entries(LIST_TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></L>
+          <L t="Tiền tệ"><input className={`${inp} bg-slate-50`} value="VND" readOnly /></L>
+          <L t="Mô tả" wide><textarea className={`${area} min-h-[100px]`} value={description} onChange={e => setDesc(e.target.value)} maxLength={500} /></L>
+        </FormCard>
+        <FormCard icon={CalendarRange} title="Hiệu lực và phạm vi" sub="Thời gian áp dụng và đối tượng được dùng bảng giá" tone="emerald">
+          <L t="Ngày bắt đầu" hint="Để trống nếu có hiệu lực ngay."><input type="date" className={inp} value={startDate} onChange={e => setStart(e.target.value)} /></L>
+          <L t="Ngày kết thúc" hint="Để trống nếu không giới hạn."><input type="date" className={inp} value={endDate} onChange={e => setEnd(e.target.value)} /></L>
+          <L t="Phạm vi áp dụng" wide hint="Ví dụ: khu vực, kênh bán hàng, đối tượng."><input className={inp} value={scopeNote} onChange={e => setScope(e.target.value)} maxLength={200} /></L>
+        </FormCard>
+        <FormCard icon={Users} title="Nhóm khách hàng áp dụng" sub="Bấm để chọn nhiều nhóm" tone="violet">
+          <div className="md:col-span-2">
+            {groups === null ? <p className="text-xs text-slate-400">Đang tải nhóm…</p> : groups.length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Chưa có nhóm khách hàng nào.</p>
+              : <div className="flex flex-wrap gap-2">{groups.map(g => <label key={g.id} className={`flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${groupIds.includes(g.id) ? 'border-blue-600 bg-blue-600 text-white shadow-sm' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}>
+                <input type="checkbox" className="sr-only" checked={groupIds.includes(g.id)} onChange={() => toggle(g.id)} />{g.name}</label>)}</div>}
+            <p className="mt-3 text-xs text-slate-500">Để trống nếu bảng giá không giới hạn theo nhóm. Quy tắc chọn giá khi khách thuộc nhiều nhóm sẽ thiết lập ở bước giá theo nhóm.</p></div>
+        </FormCard>
+      </div>
+      <div className="space-y-4 lg:sticky lg:top-4">
+        <section className={`${panel} overflow-hidden`}>
+          <div className="flex items-center gap-3 bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-4 text-white"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20"><Tags size={20} /></span>
+            <div><div className="text-xs text-blue-100">Bảng giá</div><div className="font-mono text-base font-bold">{initial?.code ?? 'Mã tự động'}</div></div></div>
+          <div className="space-y-4 p-5">
+            {!initial && <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">Mã được hệ thống tự sinh khi lưu. Giá từng mặt hàng được nhập ở trang chi tiết sau khi tạo.</p>}
+            <L t="Trạng thái"><select className={inp} value={status} onChange={e => setStatus(e.target.value as ActiveStatus)}><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hoạt động</option></select></L>
+          </div>
+        </section>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => router.back()} className="h-11 flex-1 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button disabled={busy} className="flex h-11 flex-[2] items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-70">{busy && <Loader2 size={15} className="animate-spin" />}{initial ? 'Lưu thay đổi' : 'Tạo bảng giá'}</button>
+        </div>
+      </div>
+    </div></form>);
 }
