@@ -5,8 +5,18 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { ITEM_STATUS_LABEL, TYPE_LABEL } from '@/lib/catalog-core';
 import type { CategoryDto, CatalogType, ItemDto, TaxRateDto, UnitDto } from '@/types/catalog';
-import { Alert, area, fmtNum, FormFooter, Group, inp, L, newRequestId } from '@/components/ui/form';
+import { Banknote, FileText, Info, Loader2, NotebookPen, Package, Wrench, type LucideIcon } from 'lucide-react';
+import { Alert, area, fmtNum, inp, L, newRequestId } from '@/components/ui/form';
+import { panel } from '@/components/ui/kit';
 import { Denied, errMsg, money, useApiData } from './shared';
+
+function Card({ icon: Icon, title, sub, tone = 'blue', children }: { icon: LucideIcon; title: string; sub?: string; tone?: 'blue' | 'emerald' | 'amber' | 'slate'; children: React.ReactNode }) {
+  const c = { blue: 'bg-blue-50 text-blue-600', emerald: 'bg-emerald-50 text-emerald-600', amber: 'bg-amber-50 text-amber-600', slate: 'bg-slate-100 text-slate-600' }[tone];
+  return (<section className={`${panel} overflow-hidden`}>
+    <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5"><span className={`grid h-9 w-9 place-items-center rounded-xl ${c}`}><Icon size={18} /></span>
+      <div><h2 className="text-sm font-semibold text-slate-900">{title}</h2>{sub && <p className="text-xs text-slate-500">{sub}</p>}</div></div>
+    <div className="grid gap-4 p-5 md:grid-cols-2">{children}</div></section>);
+}
 
 /** PS-02 / PS-03: thêm hoặc sửa sản phẩm / dịch vụ. Giá chỉ nhập khi tạo; sau đó đổi giá qua quy trình đổi giá. */
 export default function ItemForm({ type, initial }: { type?: CatalogType; initial?: ItemDto }) {
@@ -33,23 +43,50 @@ export default function ItemForm({ type, initial }: { type?: CatalogType; initia
       else { const r = await api<{ id: string }>('/api/catalog/items', { method: 'POST', json: { ...data, type: t, defaultPrice: Number(price || 0), requestId: requestId.current } }); router.replace(`/products/${r.id}`); }
     } catch (x) { setErr(errMsg(x, 'Không lưu được.')); setBusy(false); }
   }
+  const noun = t === 'product' ? 'sản phẩm' : 'dịch vụ', TypeIcon = t === 'product' ? Package : Wrench;
   return (<form onSubmit={submit} noValidate className="space-y-4">
     {(err || cats.err || units.err) && <Alert>{err ?? cats.err ?? units.err}</Alert>}
-    <Group title="Thông tin định danh"><L t="Loại"><input className={`${inp} bg-slate-50`} value={TYPE_LABEL[t]} readOnly /></L>
-      <L t="Mã" hint={initial ? undefined : 'Mã được hệ thống tự sinh khi lưu.'}><input className={`${inp} bg-slate-50`} value={initial?.code ?? 'Tự động'} readOnly /></L>
-      <L t={`Tên ${t === 'product' ? 'sản phẩm' : 'dịch vụ'} *`} wide><input className={inp} value={name} onChange={e => setName(e.target.value)} maxLength={200} autoFocus /></L>
-      <L t={`Nhóm ${t === 'product' ? 'sản phẩm' : 'dịch vụ'} *`}><select className={inp} value={categoryId} onChange={e => setCategoryId(e.target.value)}><option value="">{ready ? '— Chọn nhóm —' : 'Đang tải…'}</option>{catOpts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        {ready && !catOpts.length && <span className="mt-1 block text-amber-600">Chưa có nhóm. <Link href={t === 'product' ? '/products/product-groups' : '/products/service-groups'} className="underline">Tạo nhóm trước</Link>.</span>}</L>
-      <L t="Trạng thái"><select className={inp} value={status} onChange={e => setStatus(e.target.value as 'active' | 'inactive')}>{Object.entries(ITEM_STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></L></Group>
-    <Group title="Mô tả"><L t="Mô tả ngắn" wide><input className={inp} value={shortDescription} onChange={e => setShort(e.target.value)} maxLength={300} /></L>
-      <L t="Mô tả chi tiết" wide><textarea className={area} value={description} onChange={e => setDesc(e.target.value)} maxLength={5000} /></L></Group>
-    <Group title="Thông tin thương mại"><L t="Đơn vị tính *"><select className={inp} value={unitId} onChange={e => setUnitId(e.target.value)}><option value="">{ready ? '— Chọn đơn vị —' : 'Đang tải…'}</option>{unitOpts.map(u => <option key={u.id} value={u.id}>{u.name} ({u.symbol})</option>)}</select>
-        {ready && !unitOpts.length && <span className="mt-1 block text-amber-600">Chưa có đơn vị. <Link href="/products/units" className="underline">Tạo đơn vị trước</Link>.</span>}</L>
-      {initial ? <L t="Giá bán mặc định" hint="Muốn đổi giá, dùng nút “Đổi giá” ở trang chi tiết để có lịch sử và phê duyệt."><input className={`${inp} bg-slate-50`} value={money(initial.defaultPrice)} readOnly /></L>
-        : <L t="Giá bán mặc định (VND)" hint="Giá ban đầu. Các lần đổi sau sẽ được ghi lịch sử và có thể cần phê duyệt."><input inputMode="numeric" className={inp} value={fmtNum(price)} onChange={e => setPrice(e.target.value.replace(/\D/g, '').slice(0, 13))} /></L>}
-      <L t="Thuế áp dụng"><select className={inp} value={taxRateId} onChange={e => setTax(e.target.value)}><option value="">Không áp dụng</option>{taxOpts.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        {taxes.data && !taxes.data.items.length && <span className="mt-1 block text-slate-400">Chưa có mức thuế nào được khai báo.</span>}</L>
-      <L t="Chế độ giá"><label className="flex h-10 items-center gap-2 text-sm font-normal text-slate-700"><input type="checkbox" checked={includes} onChange={e => setIncludes(e.target.checked)} className="accent-blue-600" />Giá bán đã bao gồm thuế</label></L></Group>
-    <Group title="Quản lý"><L t="Ghi chú nội bộ" wide><textarea className={area} value={note} onChange={e => setNote(e.target.value)} maxLength={1000} /></L></Group>
-    <FormFooter busy={busy} label={initial ? 'Lưu thay đổi' : `Tạo ${t === 'product' ? 'sản phẩm' : 'dịch vụ'}`} onClose={() => router.back()} /></form>);
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="space-y-4">
+        <Card icon={Info} title="Thông tin chung" sub={`Tên, nhóm và mã định danh của ${noun}`}>
+          <L t={`Tên ${noun} *`} wide><input className={inp} value={name} onChange={e => setName(e.target.value)} maxLength={200} autoFocus placeholder={t === 'product' ? 'Ví dụ: Thẻ NFC cao cấp' : 'Ví dụ: Thiết kế website trọn gói'} /></L>
+          <L t={`Nhóm ${noun} *`}><select className={inp} value={categoryId} onChange={e => setCategoryId(e.target.value)}><option value="">{ready ? '— Chọn nhóm —' : 'Đang tải…'}</option>{catOpts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            {ready && !catOpts.length && <span className="mt-1 block font-normal text-amber-600">Chưa có nhóm. <Link href={t === 'product' ? '/products/product-groups' : '/products/service-groups'} className="underline">Tạo nhóm trước</Link>.</span>}</L>
+          <L t="Đơn vị tính *"><select className={inp} value={unitId} onChange={e => setUnitId(e.target.value)}><option value="">{ready ? '— Chọn đơn vị —' : 'Đang tải…'}</option>{unitOpts.map(u => <option key={u.id} value={u.id}>{u.name} ({u.symbol})</option>)}</select>
+            {ready && !unitOpts.length && <span className="mt-1 block font-normal text-amber-600">Chưa có đơn vị. <Link href="/products/units" className="underline">Tạo đơn vị trước</Link>.</span>}</L>
+        </Card>
+        <Card icon={FileText} title="Mô tả" sub="Hiển thị trong báo giá và trang chi tiết" tone="emerald">
+          <L t="Mô tả ngắn" wide><input className={inp} value={shortDescription} onChange={e => setShort(e.target.value)} maxLength={300} placeholder="Một câu giới thiệu ngắn gọn" /></L>
+          <L t="Mô tả chi tiết" wide><textarea className={`${area} min-h-[130px]`} value={description} onChange={e => setDesc(e.target.value)} maxLength={5000} /></L>
+        </Card>
+        <Card icon={NotebookPen} title="Ghi chú nội bộ" sub="Chỉ nhân viên thấy, không hiện cho khách" tone="slate">
+          <L t="Ghi chú" wide><textarea className={area} value={note} onChange={e => setNote(e.target.value)} maxLength={1000} /></L>
+        </Card>
+      </div>
+      <div className="space-y-4 lg:sticky lg:top-4">
+        <section className={`${panel} overflow-hidden`}>
+          <div className="flex items-center gap-3 bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-4 text-white"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white/20"><TypeIcon size={20} /></span>
+            <div><div className="text-xs text-blue-100">{TYPE_LABEL[t]}</div><div className="font-mono text-base font-bold">{initial?.code ?? 'Mã tự động'}</div></div></div>
+          <div className="space-y-4 p-5">
+            {!initial && <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">Mã được hệ thống tự sinh khi lưu.</p>}
+            <L t="Trạng thái"><select className={inp} value={status} onChange={e => setStatus(e.target.value as 'active' | 'inactive')}>{Object.entries(ITEM_STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></L>
+          </div>
+        </section>
+        <section className={`${panel} overflow-hidden`}>
+          <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-50 text-amber-600"><Banknote size={18} /></span>
+            <div><h2 className="text-sm font-semibold text-slate-900">Giá và thuế</h2><p className="text-xs text-slate-500">Thông tin thương mại</p></div></div>
+          <div className="space-y-4 p-5">
+            {initial ? <L t="Giá bán mặc định" hint="Muốn đổi giá, dùng nút “Đổi giá” ở trang chi tiết để có lịch sử và phê duyệt."><input className={`${inp} bg-slate-50 font-semibold`} value={money(initial.defaultPrice)} readOnly /></L>
+              : <L t="Giá bán mặc định (VND)" hint="Giá ban đầu. Các lần đổi sau sẽ được ghi lịch sử và có thể cần phê duyệt."><div className="relative"><input inputMode="numeric" className={`${inp} pr-14 text-right text-base font-semibold`} value={fmtNum(price)} onChange={e => setPrice(e.target.value.replace(/\D/g, '').slice(0, 13))} /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">VND</span></div></L>}
+            <L t="Thuế áp dụng"><select className={inp} value={taxRateId} onChange={e => setTax(e.target.value)}><option value="">Không áp dụng</option>{taxOpts.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+              {taxes.data && !taxes.data.items.length && <span className="mt-1 block font-normal text-slate-400">Chưa có mức thuế nào được khai báo.</span>}</L>
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm font-medium text-slate-700"><input type="checkbox" checked={includes} onChange={e => setIncludes(e.target.checked)} className="h-4 w-4 accent-blue-600" />Giá bán đã bao gồm thuế</label>
+          </div>
+        </section>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => router.back()} className="h-11 flex-1 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button disabled={busy} className="flex h-11 flex-[2] items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-70">{busy && <Loader2 size={15} className="animate-spin" />}{initial ? 'Lưu thay đổi' : `Tạo ${noun}`}</button>
+        </div>
+      </div>
+    </div></form>);
 }
