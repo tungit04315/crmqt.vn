@@ -71,3 +71,17 @@ describe('hoa hồng trong bảng lương', () => {
     await fails(C.saveSplits(sale, 'k1', { shares: [] }), 403); await fails(C.saveSplits(acc, 'k1', { shares: [{ employeeId: 'e1', percent: 50 }] }), 400);
   });
 });
+
+describe('xuất file lương', () => {
+  it('chỉ xuất sau khi duyệt; file ngân hàng giải mã số tài khoản, ghi nhật ký, cảnh báo thiếu thông tin; phân quyền', async () => {
+    process.env.HR_ENCRYPTION_KEY = 'test-key-0123456789abcdef'; const { encryptField } = await import('./field-crypto'), X = await import('./payroll-export');
+    await setup(); fake.data.set('employees/e1', { ...fake.data.get('employees/e1')!, bankBin: '970436', accountHolder: 'NGUYEN VAN AN', accountEnc: encryptField('0011223344') });
+    await P.calculate(acc, '2026-11'); await assert.rejects(X.exportPeriod(acc, '2026-11', 'bank'), (e: unknown) => e instanceof HttpError && e.status === 409);
+    await P.transition(acc, '2026-11', 'submit'); await P.transition(dir, '2026-11', 'approve');
+    const bank = await (await X.exportPeriod(acc, '2026-11', 'bank')).text();
+    assert.ok(bank.includes('="0011223344"')); assert.ok(bank.includes('NGUYEN VAN AN')); assert.ok(bank.includes('THIẾU THÔNG TIN NGÂN HÀNG')); assert.ok(bank.includes('LUONG THANG 11/2026 AN'));
+    assert.ok([...fake.data.keys()].some(k => k.startsWith('hrAudit/') && (fake.data.get(k) as { action?: string }).action === 'payroll-export-bank'));
+    assert.ok((await (await X.exportPeriod(dir, '2026-11', 'payroll')).text()).includes('BẢNG LƯƠNG THÁNG 11/2026'));
+    await assert.rejects(X.exportPeriod(sale, '2026-11', 'bank'), (e: unknown) => e instanceof HttpError && e.status === 403);
+  });
+});

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, download } from '@/lib/api';
 import type { Adjustment } from '@/lib/payroll-calc';
 import type { LineDto, PeriodDto } from '@/lib/server/payroll';
 import { errMsg } from '@/components/catalog/shared';
@@ -25,7 +25,8 @@ export default function PayrollPeriodView({ month }: { month: string }) {
   const p = r?.period, editable = p?.status === 'calculated';
   return (<div className="space-y-4"><Link href="/payroll" className="inline-flex items-center gap-1 text-sm text-blue-600 hover:underline"><ArrowLeft size={14} />Bảng lương</Link>
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-2xl font-bold text-slate-900">Kỳ lương {month.split('-').reverse().join('/')} {p && <span className="ml-2 align-middle"><StatusPill s={p.status} /></span>}</h1>{p && <p className="text-sm text-slate-500">{p.count} người · Thực lĩnh {vnd(p.net)} · Ngày trả {p.payDate.split('-').reverse().join('/')}</p>}</div>
-      <div className="flex flex-wrap gap-2">{editable && <button className={ghostBtn} disabled={busy} onClick={() => run(() => api('/api/payroll/periods', { method: 'POST', json: { month } }))}>Tính lại</button>}
+      <div className="flex flex-wrap gap-2">{(p?.status === 'approved' || p?.status === 'paid') && <><button className={ghostBtn} disabled={busy} onClick={() => run(() => download(`/api/payroll/periods/${month}/export?kind=payroll`, `bang-luong-${month}.csv`))}>Xuất bảng lương</button><button className={ghostBtn} disabled={busy} onClick={() => run(() => download(`/api/payroll/periods/${month}/export?kind=bank`, `chuyen-khoan-luong-${month}.csv`))}>File chuyển khoản</button></>}
+        {editable && <button className={ghostBtn} disabled={busy} onClick={() => run(() => api('/api/payroll/periods', { method: 'POST', json: { month } }))}>Tính lại</button>}
         {p && (ACTIONS[p.status] ?? []).filter(x => !x.full || r?.canApprove).map(x => <button key={x.a} disabled={busy} onClick={() => run(() => api(`/api/payroll/periods/${month}/action`, { method: 'POST', json: { action: x.a } }))} className={`h-9 rounded-lg px-4 text-sm font-medium text-white disabled:opacity-60 ${x.cls}`}>{x.l}</button>)}</div></div>
     {err && <Alert>{err}</Alert>}
     {r && !p && <div className={`${panel} p-8 text-center text-sm text-slate-500`}>Chưa có kỳ lương này. <button className="text-blue-600 hover:underline" onClick={() => run(() => api('/api/payroll/periods', { method: 'POST', json: { month } }))}>Tính ngay</button></div>}
