@@ -68,7 +68,7 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
       { label: 'Quản lý thanh lý', href: '/contracts/liquidations' },
       { label: 'Lịch sử gia hạn', href: '/contracts/renewal-history' }] }
   : label === 'Cài đặt'
-  ? { label, icon, href, children: [{ label: 'Thông tin doanh nghiệp', href: '/settings/company' }, { label: 'Tài khoản & Phân quyền', href: '/settings/users' }, { label: 'Phòng ban', href: '/settings/departments' }, { label: 'Cấu hình công việc', href: '/settings/tasks' }, { label: 'Giai đoạn bán hàng', href: '/settings/sales-stages' }, { label: 'Mẫu dự án', href: '/settings/project-templates' }] }
+  ? { label, icon, href: '/settings/company' }
   : { label, icon, href });
 
 // Khớp theo đường dẫn; mục con có đường dẫn dài hơn sẽ được ưu tiên
@@ -111,7 +111,7 @@ export function Sidebar({ collapsed, open, onClose }: { collapsed: boolean; open
         <nav className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto p-2">
           {items.map(item => {
             if (!item.children || collapsed) {
-              const active = item.children ? childActive(item) : hit(path, item.href);
+              const active = item.children ? childActive(item) : item.label === 'Cài đặt' ? path === '/settings' || path.startsWith('/settings/') : hit(path, item.href);
               return (<Link key={item.href} href={item.href} title={item.label} onClick={onClose}
                 className={`${base} ${active ? 'bg-blue-600 font-semibold' : 'text-slate-200 hover:bg-white/10'}`}>
                 <Ic n={item.icon} size={18} className="shrink-0" />{!collapsed && <span className="truncate">{item.label}</span>}</Link>);
