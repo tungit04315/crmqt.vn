@@ -53,3 +53,21 @@ describe('bảng lương', () => {
     const m = await P.myPayslips(sale); assert.equal(m.items.length, 1); assert.equal(m.items[0].employeeId, 'e1'); await fails(P.getPeriod(sale, '2026-11'), 403);
   });
 });
+
+describe('hoa hồng trong bảng lương', () => {
+  it('tự tính từ hợp đồng + khoản thu, chia nhiều người (kể cả CTV), đưa vào thực lĩnh', async () => {
+    await setup();
+    fake.data.set('payrollSettings/org1', { settings: { ...DEFAULT_SETTINGS, standardDays: { mode: 'fixed', fixed: 26 }, commission: { method: 'whole', tiers: [{ from: 0, rate: 10 }], byKind: { web: null, seo: null, tick: null }, onSignPercent: 50 } } });
+    fake.data.set('contracts/k1', { organizationId: 'org1', code: 'HD1', status: 'active', value: 20_000_000, signedDate: '2026-11-10', ownerUid: 'sale', docKind: 'seo' });
+    await P.calculate(acc, '2026-11'); let l = (await P.getPeriod(acc, '2026-11')).lines;
+    assert.equal(l.find(x => x.employeeId === 'e1')!.commission, 1_000_000); // 50% × 20tr × 10%
+    const C = await import('./commission'); await C.saveSplits(acc, 'k1', { shares: [{ employeeId: 'e1', percent: 60 }, { employeeId: 'e2', percent: 40 }] });
+    await P.calculate(acc, '2026-11'); l = (await P.getPeriod(acc, '2026-11')).lines;
+    assert.equal(l.find(x => x.employeeId === 'e1')!.commission, 600_000); assert.equal(l.find(x => x.employeeId === 'e2')!.commission, 400_000); assert.equal(l.find(x => x.employeeId === 'e2')!.net, 3_000_000 + 400_000);
+    fake.data.set('receivablePayments/p1', { organizationId: 'org1', contractId: 'k1', amount: 20_000_000, paidDate: '2026-12-02', voided: false });
+    P.deps.now = () => Date.parse('2026-12-20T10:00:00+07:00'); await P.calculate(acc, '2026-12'); assert.equal((await P.getPeriod(acc, '2026-12')).lines.find(x => x.employeeId === 'e1')!.commission, 600_000);
+    fake.data.set('receivablePayments/p1', { organizationId: 'org1', contractId: 'k1', amount: 20_000_000, paidDate: '2026-12-02', voided: true });
+    await P.calculate(acc, '2026-12'); assert.equal((await P.getPeriod(acc, '2026-12')).lines.find(x => x.employeeId === 'e1')!.commission, 0);
+    await fails(C.saveSplits(sale, 'k1', { shares: [] }), 403); await fails(C.saveSplits(acc, 'k1', { shares: [{ employeeId: 'e1', percent: 50 }] }), 400);
+  });
+});

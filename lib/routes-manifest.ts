@@ -58,6 +58,7 @@ export const ROUTE_PATTERNS: string[] = [
   "/opportunities/won",
   "/payroll",
   "/payroll/[month]",
+  "/payroll/splits",
   "/preferences",
   "/products",
   "/products/[id]",

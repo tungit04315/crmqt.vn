@@ -8,12 +8,14 @@ import { hrFinance, hrFull } from '../hr-core';
 import { standardDaysOf } from '../payroll-core';
 import { computeLine, parseAdjustments, parseMonthKey, parseProfile, periodEditable, type Adjustment, type LineCalc, type SalaryProfile } from '../payroll-calc';
 import { vnDate } from '../attendance-core';
+import { commissionsFor } from './commission';
 
 export const deps = { now: () => Date.now() };
 const db = () => adminDb(), pid = (o: string, m: string) => `${o}_${m}`, lid = (o: string, m: string, e: string) => `${o}_${m}_${e}`;
 const needFin = (c: Ctx) => { if (!hrFinance(c.role)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền với bảng lương.'); };
 const audit = (c: Ctx, employeeId: string, action: string, detail: Record<string, unknown>) => db().collection('hrAudit').doc().set({ organizationId: c.orgId, employeeId, actorUid: c.uid, actorName: c.name, action, detail, at: FieldValue.serverTimestamp() });
-export interface LineDto extends LineCalc { id: string; employeeId: string; code: string; name: string; noProfile: boolean; workedOverride: number | null; note: string }
+export interface LineDto extends LineCalc {
+  commissionDetail: import('../commission-core').CommissionResult | null; id: string; employeeId: string; code: string; name: string; noProfile: boolean; workedOverride: number | null; note: string }
 export interface PeriodDto { id: string; month: string; status: string; payDate: string; count: number; gross: number; deduction: number; net: number; history: { at: number; by: string; action: string }[] }
 
 export async function getProfile(c: Ctx, employeeId: string) {
@@ -37,7 +39,7 @@ export async function listPeriods(c: Ctx) {
   const s = await db().collection('payrollPeriods').where('organizationId', '==', c.orgId).get();
   return { items: s.docs.map(d => mapPeriod(d.id, d.data())).sort((a, b) => b.month.localeCompare(a.month)), canApprove: hrFull(c.role) };
 }
-const mapLine = (id: string, d: FirebaseFirestore.DocumentData): LineDto => ({ id, employeeId: d.employeeId, code: d.code ?? '', name: d.name ?? '', noProfile: !!d.noProfile, workedOverride: d.workedOverride ?? null, note: d.note ?? '', base: d.base, standardDays: d.standardDays, workedDays: d.workedDays, baseSalary: d.baseSalary, allowances: d.allowances ?? [], deductionsRecurring: d.deductionsRecurring ?? [],
+const mapLine = (id: string, d: FirebaseFirestore.DocumentData): LineDto => ({ id, employeeId: d.employeeId, code: d.code ?? '', name: d.name ?? '', commissionDetail: d.commissionDetail ?? null, noProfile: !!d.noProfile, workedOverride: d.workedOverride ?? null, note: d.note ?? '', base: d.base, standardDays: d.standardDays, workedDays: d.workedDays, baseSalary: d.baseSalary, allowances: d.allowances ?? [], deductionsRecurring: d.deductionsRecurring ?? [],
   adjustments: d.adjustments ?? [], commission: d.commission ?? 0, allowanceTotal: d.allowanceTotal, bonusTotal: d.bonusTotal, deductionTotal: d.deductionTotal, gross: d.gross, net: d.net });
 export async function getPeriod(c: Ctx, month: string) {
   needFin(c); const m = parseMonthKey(month); if (!m) throw new HttpError(400, 'invalid', 'Kỳ lương không hợp lệ.');
@@ -60,12 +62,12 @@ export async function calculate(c: Ctx, month: unknown) {
     db().collection('attendance').where('organizationId', '==', c.orgId).where('month', '==', m).get(), db().collection('payrollLines').where('organizationId', '==', c.orgId).where('month', '==', m).get()]);
   const prof = new Map<string, SalaryProfile>(profs.docs.map(d => [d.id, d.data().profile as SalaryProfile] as [string, SalaryProfile])), worked = new Map<string, number>(), prev = new Map<string, FirebaseFirestore.DocumentData>(oldLines.docs.map(d => [d.data().employeeId as string, d.data()] as [string, FirebaseFirestore.DocumentData]));
   for (const a of att.docs) worked.set(a.data().employeeId, (worked.get(a.data().employeeId) ?? 0) + (a.data().units ?? 0));
-  const eligible = emps.docs.filter(e => { const x = e.data(); return (!x.startDate || x.startDate <= end) && (x.workStatus !== 'resigned' || (x.endDate && x.endDate.slice(0, 7) >= m)); });
+  const cm = await commissionsFor(c.orgId, m, s, emps.docs), eligible = emps.docs.filter(e => { const x = e.data(); return (!x.startDate || x.startDate <= end) && (x.workStatus !== 'resigned' || (x.endDate && x.endDate.slice(0, 7) >= m)); });
   const calcs: LineCalc[] = [];
   await Promise.all(eligible.map(async e => {
     const x = e.data(), pv = prev.get(e.id), adj = (pv?.adjustments ?? []) as Adjustment[], ov = (pv?.workedOverride ?? null) as number | null, profile = prof.get(e.id) ?? null;
-    const calc = computeLine({ profile, month: m, standardDays: std, workedDays: ov ?? worked.get(e.id) ?? 0, adjustments: adj, commission: pv?.commission ?? 0 }); calcs.push(calc);
-    await db().doc(`payrollLines/${lid(c.orgId, m, e.id)}`).set({ organizationId: c.orgId, month: m, employeeId: e.id, code: x.code ?? '', name: x.fullName ?? '', noProfile: !profile || !profile.rates.length, workedOverride: ov, note: pv?.note ?? '', ...calc });
+    const calc = computeLine({ profile, month: m, standardDays: std, workedDays: ov ?? worked.get(e.id) ?? 0, adjustments: adj, commission: cm.get(e.id)?.commission ?? 0 }); calcs.push(calc);
+    await db().doc(`payrollLines/${lid(c.orgId, m, e.id)}`).set({ organizationId: c.orgId, month: m, employeeId: e.id, code: x.code ?? '', name: x.fullName ?? '', noProfile: !profile || !profile.rates.length, workedOverride: ov, note: pv?.note ?? '', commissionDetail: cm.get(e.id) ?? null, ...calc });
   }));
   for (const [eid] of prev) if (!eligible.some(e => e.id === eid)) await db().doc(`payrollLines/${lid(c.orgId, m, eid)}`).delete();
   const [yy, mm] = m.split('-').map(Number), last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate(), payDate = new Date(Date.UTC(yy, mm, Math.min(s.payday, last))).toISOString().slice(0, 10);
