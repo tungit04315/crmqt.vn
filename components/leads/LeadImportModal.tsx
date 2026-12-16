@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, FileUp, Loader2, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { BATCH, COLUMNS, MAX_FILE_BYTES, checkRow, parseCsv, reportCsv, rowsFrom, templateCsv, type LeadRow, type RowResult } from '@/lib/lead-import-core';
+import { isZip, readXlsx } from '@/lib/xlsx-core';
 import { newRequestId } from '@/components/ui/form';
 import { Modal } from '@/components/ui/Modal';
 
@@ -21,15 +22,20 @@ export default function LeadImportModal({ onClose, onDone }: { onClose: () => vo
   const pct = total ? Math.round(res.length * 100 / total) : 0, problems = res.filter(r => r.status !== 'created' || r.message);
   useEffect(() => { if (phase !== 'running') return; const h = (e: BeforeUnloadEvent) => { e.preventDefault(); }; window.addEventListener('beforeunload', h); return () => window.removeEventListener('beforeunload', h); }, [phase]);
 
-  async function pick(f: File | undefined) {
+  async function pick(f: File | undefined, count = 1) {
     if (!f) return; setErr(null);
-    if (/\.xlsx?$/i.test(f.name)) return setErr('Chưa đọc được file Excel (.xlsx). Hãy mở file bằng Excel → Lưu thành → "CSV UTF-8 (phân tách bằng dấu phẩy)" rồi chọn lại.');
+    if (count > 1) return setErr('Chỉ nhập được một file mỗi lần. Hãy kéo thả từng file.');
     if (f.size > MAX_FILE_BYTES) return setErr('File quá lớn (tối đa 5 MB). Hãy chia nhỏ file.');
-    const text = await f.text();
-    if (text.includes('�')) return setErr('File không phải mã hóa UTF-8 nên bị lỗi chữ tiếng Việt. Hãy lưu lại ở dạng "CSV UTF-8".');
-    const r = rowsFrom(parseCsv(text)); if (r.error) return setErr(r.error);
+    const buf = new Uint8Array(await f.arrayBuffer()); let table: string[][];
+    if (isZip(buf)) { try { table = await readXlsx(buf); } catch (e) { return setErr(e instanceof Error ? e.message : 'Không đọc được file Excel.'); } }
+    else if (/\.xlsx$/i.test(f.name)) return setErr('Không đọc được file Excel này (có thể bị hỏng). Hãy mở lại bằng Excel và lưu thành .xlsx hoặc CSV UTF-8.');
+    else if (/\.xls$/i.test(f.name) || (buf[0] === 0xd0 && buf[1] === 0xcf)) return setErr('File Excel cũ (.xls) chưa được hỗ trợ. Hãy mở bằng Excel → Lưu thành → "Excel Workbook (.xlsx)" hoặc "CSV UTF-8".');
+    else { const text = new TextDecoder('utf-8').decode(buf); if (text.includes('\uFFFD')) return setErr('File không phải mã hóa UTF-8 nên bị lỗi chữ tiếng Việt. Hãy lưu lại ở dạng "CSV UTF-8" hoặc dùng file .xlsx.'); table = parseCsv(text); }
+    const r = rowsFrom(table); if (r.error) return setErr(r.error);
     setFile({ name: f.name }); setRows(r.rows); setPhase('preview');
   }
+  const [drag, setDrag] = useState(false);
+  useEffect(() => { if (phase !== 'pick') return; const stop = (e: DragEvent) => e.preventDefault(); window.addEventListener('dragover', stop); window.addEventListener('drop', stop); return () => { window.removeEventListener('dragover', stop); window.removeEventListener('drop', stop); }; }, [phase]); // thả file ra ngoài khung không làm trình duyệt mở file
   async function start() {
     cancel.current = false; setPhase('running'); setStopped(null); setUnsent(0);
     const local: RowResult[] = pre.filter(x => !x.c.ok).map(x => ({ line: x.r.line, status: 'error' as const, name: x.r.data.name.slice(0, 150), message: (x.c as { error: string }).error }));
@@ -49,12 +55,14 @@ export default function LeadImportModal({ onClose, onDone }: { onClose: () => vo
   const close = () => { if (phase === 'running') return; if (imported.current) onDone(); onClose(); };
   const bar = (cls: string) => <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full transition-all duration-300 ${cls}`} style={{ width: `${pct}%` }} /></div>;
   const stat = (l: string, n: number, c: string, I: typeof CheckCircle2) => <div className={`flex items-center gap-2 rounded-xl border p-3 ${c}`}><I size={18} /><div><div className="text-lg font-bold leading-none">{n}</div><div className="text-xs">{l}</div></div></div>;
-  return (<Modal title="Nhập Lead từ file" onClose={close} wide><div className="space-y-4">
+  return (<Modal title="Nhập Lead từ file Excel / CSV" onClose={close} wide><div className="space-y-4">
     {phase === 'pick' && <>
-      <div className="rounded-xl border-2 border-dashed border-slate-200 p-8 text-center"><FileUp className="mx-auto mb-2 text-blue-500" size={32} />
-        <label className="cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">Chọn file CSV<input type="file" accept=".csv,.txt,text/csv" className="sr-only" onChange={e => pick(e.target.files?.[0])} /></label>
-        <p className="mt-3 text-xs text-slate-500">Tối đa 5.000 dòng / 5 MB. Dòng đầu là tiêu đề cột. Bắt buộc có <b>Tên</b> và <b>Số điện thoại hoặc Email</b>.</p></div>
-      <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><b>Các cột nhận diện được:</b> {COLUMNS.map(c => c.label).join(' · ')}. <button className="ml-1 font-medium text-blue-600 hover:underline" onClick={downloadTemplate}>Tải file mẫu</button></div>
+      <div onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragEnter={e => { e.preventDefault(); setDrag(true); }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false); }} onDrop={e => { e.preventDefault(); setDrag(false); void pick(e.dataTransfer.files[0], e.dataTransfer.files.length); }}
+        className={`rounded-xl border-2 border-dashed p-8 text-center transition ${drag ? 'border-blue-500 bg-blue-50' : 'border-slate-200'}`}><FileUp className={`mx-auto mb-2 ${drag ? 'text-blue-600' : 'text-blue-500'}`} size={32} />
+        <p className="mb-3 text-sm font-medium text-slate-700">{drag ? 'Thả file vào đây' : 'Kéo thả file vào khung này'}</p>
+        <label className="cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">hoặc chọn file từ máy<input type="file" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={e => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
+        <p className="mt-3 text-xs text-slate-500">Nhận file <b>.xlsx</b> (Excel) và <b>.csv</b>. Tối đa 5.000 dòng / 5 MB, đọc sheet đầu tiên. Dòng đầu là tiêu đề cột. Bắt buộc có <b>Tên</b> và <b>Số điện thoại hoặc Email</b>.</p></div>
+      <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><b>Các cột nhận diện được:</b> {COLUMNS.map(c => c.label).join(' · ')}. <button className="ml-1 font-medium text-blue-600 hover:underline" onClick={downloadTemplate}>Tải file mẫu (CSV)</button></div>
       {err && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{err}</p>}</>}
     {phase === 'preview' && <>
       <p className="text-sm text-slate-600">File <b>{file?.name}</b>: <b>{rows.length}</b> dòng dữ liệu — <b className="text-emerald-600">{rows.length - localErrors.length}</b> dòng hợp lệ, <b className="text-red-600">{localErrors.length}</b> dòng lỗi (sẽ bị bỏ qua).</p>

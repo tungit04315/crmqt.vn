@@ -52,7 +52,7 @@ export function rowsFrom(table: string[][]): { map: HeaderMap; rows: { line: num
   return { map, rows, error: null };
 }
 /** SĐT chỉ giữ chữ số; +84 / 84 → 0. Trả '' nếu rỗng. */
-export function normPhone(s: string): string { let d = s.replace(/[^\d+]/g, ''); if (d.startsWith('+84')) d = `0${d.slice(3)}`; else if (d.startsWith('84') && d.length >= 11) d = `0${d.slice(2)}`; return d.replace(/\D/g, ''); }
+export function normPhone(s: string): string { let d = s.replace(/[^\d+]/g, ''); if (d.startsWith('+84')) d = `0${d.slice(3)}`; else if (d.startsWith('84') && d.length >= 11) d = `0${d.slice(2)}`; d = d.replace(/\D/g, ''); return /^[35789]\d{8}$/.test(d) ? `0${d}` : d; } // Excel làm rơi số 0 đầu của ô số: 9 chữ số bắt đầu 3/5/7/8/9 → thêm 0
 export const normEmail = (s: string) => s.trim().toLowerCase();
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export type Checked = { ok: true; value: LeadRow & { phoneKey: string; emailKey: string } } | { ok: false; error: string };
