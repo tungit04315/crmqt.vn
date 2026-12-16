@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Modal } from '@/components/ui/Modal';
 import NotificationBell from '@/components/calendar/NotificationBell';
 import Avatar from '@/components/profile/Avatar';
+import GlobalSearch from '@/components/layout/GlobalSearch';
 import { Alert, FormFooter } from '@/components/ui/form';
 import type { Role } from '@/types/user';
 import { CARE_ROLES } from '@/lib/care-core';
@@ -162,11 +163,7 @@ export function Header({ onToggle }: { onToggle: () => void }) {
   return (<>
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4">
       <button onClick={onToggle} aria-label="Toggle sidebar"><Icons.Menu size={20} /></button>
-      <div className="relative max-w-xl flex-1">
-        <Icons.Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
-        <input placeholder="Tìm kiếm khách hàng, hợp đồng, công việc..."
-          className="h-9 w-full rounded-lg bg-slate-100 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-blue-200" />
-      </div>
+      <GlobalSearch />
       <div className="ml-auto flex items-center gap-4 text-slate-600">
         <NotificationBell />
         <Link href="/notifications" aria-label="Lịch" title="Lịch" className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100"><Icons.Calendar size={20} /></Link><Icons.MessageSquare size={20} />
