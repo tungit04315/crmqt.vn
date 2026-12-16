@@ -2,7 +2,7 @@
 // phân quyền (vai trò xem được báo cáo nào thì thấy mục tương ứng) và phạm vi dữ liệu (công ty / phòng ban / của mình).
 import type { Ctx } from './auth';
 import { HttpError } from './errors';
-import { departmentNames, loadContracts, loadCare, loadCustomers, loadOpps, loadReceivables, loadTasks, type Loaded } from './reports';
+import { departmentOptions, loadContracts, loadCare, loadCustomers, loadOpps, loadReceivables, loadTasks, type Loaded } from './reports';
 import { buildCare, buildContracts, buildCustomers, buildOpportunities, buildReceivables, buildSales, buildTasks } from '../reports/build';
 import { applyFilters, parseQuery } from '../reports/query';
 import { reportsForRole, type ReportKey } from '../reports/registry';
@@ -35,7 +35,7 @@ export async function dashboard(c: Ctx, sp: URLSearchParams, nowMs = Date.now())
   };
   const chart = (r: { charts: { key: string; data: { name: string; value: number }[] }[] } | undefined, k: string) => r?.charts.find(x => x.key === k)?.data;
   // Phòng ban để lọc: lấy từ mọi nguồn đã tải (không dùng "chi nhánh" — hệ thống chưa có dữ liệu chi nhánh).
-  const departments = await departmentNames(c.orgId, [...depIds]);
+  const departments = await departmentOptions(c, [...depIds]);
   const stages = opp ? await getConfig(c.orgId).then(x => x.stages, () => DEFAULT_CONFIG.stages) : DEFAULT_CONFIG.stages;
   return {
     range: p.range, prev: p.prev, query: p.q, generatedAt: new Date(nowMs).toISOString(),

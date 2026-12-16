@@ -47,6 +47,7 @@ describe('Tổng quan dùng số liệu thật', () => {
     const r = await D.dashboard(dir, sp({ departmentId: 'dA' }), NOW);
     assert.equal(stat(r, 'sales.signed'), 5_000);
     assert.deepEqual(r.options.departments.map(d => d.id).sort(), ['dA', 'dB']);
+    fake.data.set('departments/dC', { organizationId: 'org1', name: 'Phòng chưa có dữ liệu' }); assert.ok((await D.dashboard(dir, sp({}), NOW)).options.departments.some(d => d.id === 'dC'));
   });
   it('Nhân viên KD chỉ thấy phần của mình', async () => {
     assert.equal(stat(await D.dashboard(salesA, sp(), NOW), 'sales.signed'), 5_000);

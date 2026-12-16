@@ -99,6 +99,15 @@ export async function departmentNames(orgId: string, ids: string[]) {
   const m = new Map<string, string>(s.docs.map(d => [d.id, ((d.data().name as string | undefined) ?? d.id) as string] as [string, string]));
   return ids.map(id => ({ id, name: m.get(id) ?? id })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
 }
+/** Danh sách phòng ban cho bộ lọc: Quản trị viên / Giám đốc thấy mọi phòng ban của công ty (kể cả phòng chưa có dữ liệu); vai khác thấy phòng có dữ liệu trong phạm vi + phòng của mình. */
+export async function departmentOptions(c: Ctx, ids: string[]) {
+  const wide = c.role === 'super_admin' || c.role === 'director', own = c.departmentId ? [c.departmentId] : [];
+  if (!wide) return departmentNames(c.orgId, [...new Set([...ids, ...own])]);
+  const s = await adminDb().collection('departments').where('organizationId', '==', c.orgId).get();
+  const out = new Map<string, string>(s.docs.filter(d => d.data().status !== 'inactive').map(d => [d.id, ((d.data().name as string | undefined) ?? d.id) as string] as [string, string]));
+  for (const x of await departmentNames(c.orgId, ids)) if (!out.has(x.id)) out.set(x.id, x.name);
+  return [...out].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+}
 const nameOf = (x: { row: unknown }) => { const r = x.row as { ownerName?: string; assigneeName?: string }; return r.ownerName ?? r.assigneeName ?? ''; };
 
 export async function runReport(c: Ctx, key: string, sp: URLSearchParams, nowMs = Date.now()): Promise<ReportEnvelope> {
@@ -111,7 +120,7 @@ export async function runReport(c: Ctx, key: string, sp: URLSearchParams, nowMs 
     const r = build(items.map(i => i.row), ctx); r.partial = all.partial;
     const tagged = p.q.tag ? { ...r, rows: r.rows.filter(x => matchTag(x.tags, p.q.tag)) } : r;
     const owners = [...new Map<string, string>(all.items.filter(i => i.ownerUid).map(i => [i.ownerUid, nameOf(i) || i.ownerUid] as [string, string])).entries()].map(([uid, name]) => ({ uid, name })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-    const deps = await departmentNames(c.orgId, [...new Set(all.items.map(i => i.departmentId).filter((x): x is string => !!x))]);
+    const deps = await departmentOptions(c, [...new Set(all.items.map(i => i.departmentId).filter((x): x is string => !!x))]);
     const customers = [...new Map<string, string>(all.items.filter(i => i.customerId).map(i => [i.customerId!, i.customerName || i.customerId!] as [string, string])).entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
     return { report: tagged, options: { owners, departments: deps, customers }, can: { export: EXPORT_ROLES.includes(c.role) }, query: p.q } satisfies ReportEnvelope;
   };
