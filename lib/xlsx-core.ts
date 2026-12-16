@@ -31,6 +31,8 @@ export function listZip(buf: Uint8Array): Map<string, () => Promise<Uint8Array>>
   }
   return out;
 }
+/** Một số công cụ (OpenXML SDK, ClosedXML…) ghi XML có tiền tố không gian tên (<x:row>, <x:c>): bỏ tiền tố ở tên thẻ để đọc như thường. */
+export const stripNs = (xml: string) => xml.replace(/<(\/?)[A-Za-z_][\w.-]*:(?=[A-Za-z_])/g, '<$1');
 const unesc = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi, (_, e: string) => e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" } as Record<string, string>)[e.toLowerCase()]);
 const texts = (xml: string) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m => unesc(m[1])).join('');
 const colIndex = (ref: string) => { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
@@ -56,7 +58,7 @@ export function sheetRows(xml: string, ss: string[]): string[][] {
 }
 /** Đọc sheet đầu tiên của file .xlsx. */
 export async function readXlsx(buffer: ArrayBuffer | Uint8Array): Promise<string[][]> {
-  const z = listZip(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)), get = async (n: string) => { const f = z.get(n); return f ? dec.decode(await f()) : null; };
+  const z = listZip(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)), get = async (n: string) => { const f = z.get(n); return f ? stripNs(dec.decode(await f())) : null; };
   if (!z.has('xl/workbook.xml')) throw new Error('Không phải file Excel .xlsx hợp lệ.');
   const wb = (await get('xl/workbook.xml'))!, rels = (await get('xl/_rels/workbook.xml.rels')) ?? '';
   const first = /<sheet\b[^>]*>/.exec(wb)?.[0], rid = first && (/r:id="([^"]*)"/.exec(first)?.[1]);

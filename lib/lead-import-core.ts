@@ -45,7 +45,7 @@ export function mapHeaders(head: string[]): HeaderMap {
 export function rowsFrom(table: string[][]): { map: HeaderMap; rows: { line: number; data: LeadRow }[]; error: string | null } {
   if (table.length < 2) return { map: {}, rows: [], error: 'File không có dữ liệu (cần dòng tiêu đề và ít nhất một dòng dữ liệu).' };
   const map = mapHeaders(table[0]);
-  if (map.name === undefined) return { map, rows: [], error: 'Không tìm thấy cột "Tên khách hàng / doanh nghiệp". Hãy dùng file mẫu.' };
+  if (map.name === undefined && map.contactName === undefined) return { map, rows: [], error: 'Không tìm thấy cột "Tên khách hàng / doanh nghiệp" hoặc "Người liên hệ". Hãy dùng file mẫu.' };
   if (map.phone === undefined && map.email === undefined) return { map, rows: [], error: 'Cần có cột "Số điện thoại" hoặc "Email".' };
   if (table.length - 1 > MAX_ROWS) return { map, rows: [], error: `File có ${table.length - 1} dòng, vượt giới hạn ${MAX_ROWS} dòng mỗi lần. Hãy chia nhỏ file.` };
   const rows = table.slice(1).map((r, i) => { const d = {} as LeadRow; for (const c of COLUMNS) d[c.key] = map[c.key] === undefined ? '' : unwrap(r[map[c.key]!] ?? ''); return { line: i + 2, data: d }; });
@@ -58,7 +58,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export type Checked = { ok: true; value: LeadRow & { phoneKey: string; emailKey: string } } | { ok: false; error: string };
 export function checkRow(raw: LeadRow): Checked {
   const v = { ...raw } as LeadRow; for (const k of Object.keys(v) as (keyof LeadRow)[]) { v[k] = String(v[k] ?? '').trim(); if (v[k].length > LIMITS[k]) return { ok: false, error: `Cột "${COLUMNS.find(c => c.key === k)!.label}" dài quá ${LIMITS[k]} ký tự.` }; }
-  if (!v.name) return { ok: false, error: 'Thiếu tên khách hàng / doanh nghiệp.' };
+  if (!v.name) v.name = v.contactName; // Lead cá nhân (vd. từ Facebook Lead Ads) chưa có tên công ty: dùng tên người liên hệ
+  if (!v.name) return { ok: false, error: 'Thiếu tên khách hàng / doanh nghiệp (và cả tên người liên hệ).' };
   const phoneKey = normPhone(v.phone), emailKey = normEmail(v.email);
   if (!phoneKey && !emailKey) return { ok: false, error: 'Cần có số điện thoại hoặc email.' };
   if (v.phone && !/^\d{9,11}$/.test(phoneKey)) return { ok: false, error: `Số điện thoại "${v.phone}" không hợp lệ (cần 9–11 chữ số).` };

@@ -61,7 +61,7 @@ export default function LeadImportModal({ onClose, onDone }: { onClose: () => vo
         className={`rounded-xl border-2 border-dashed p-8 text-center transition ${drag ? 'border-blue-500 bg-blue-50' : 'border-slate-200'}`}><FileUp className={`mx-auto mb-2 ${drag ? 'text-blue-600' : 'text-blue-500'}`} size={32} />
         <p className="mb-3 text-sm font-medium text-slate-700">{drag ? 'Thả file vào đây' : 'Kéo thả file vào khung này'}</p>
         <label className="cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">hoặc chọn file từ máy<input type="file" accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={e => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
-        <p className="mt-3 text-xs text-slate-500">Nhận file <b>.xlsx</b> (Excel) và <b>.csv</b>. Tối đa 5.000 dòng / 5 MB, đọc sheet đầu tiên. Dòng đầu là tiêu đề cột. Bắt buộc có <b>Tên</b> và <b>Số điện thoại hoặc Email</b>.</p></div>
+        <p className="mt-3 text-xs text-slate-500">Nhận file <b>.xlsx</b> (Excel) và <b>.csv</b>. Tối đa 5.000 dòng / 5 MB, đọc sheet đầu tiên. Dòng đầu là tiêu đề cột. Bắt buộc có <b>Tên</b> (tên công ty hoặc người liên hệ) và <b>Số điện thoại hoặc Email</b>.</p></div>
       <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><b>Các cột nhận diện được:</b> {COLUMNS.map(c => c.label).join(' · ')}. <button className="ml-1 font-medium text-blue-600 hover:underline" onClick={downloadTemplate}>Tải file mẫu (CSV)</button></div>
       {err && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{err}</p>}</>}
     {phase === 'preview' && <>

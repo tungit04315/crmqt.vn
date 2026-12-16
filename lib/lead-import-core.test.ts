@@ -16,5 +16,6 @@ describe('nhận diện cột & chuẩn hóa', () => {
 });
 describe('kiểm tra dòng', () => {
   it('thiếu tên / thiếu cả SĐT và email / sai định dạng → lỗi có lý do', () => { for (const r of [row({ name: '', phone: '0901234567' }), row({}), row({ phone: '123' }), row({ email: 'abc' }), row({ phone: '0901234567', website: 'khong hop le' }), row({ phone: '0901234567', name: 'x'.repeat(200) })]) { const c = checkRow(r); assert.equal(c.ok, false); } });
+  it('chưa có tên công ty thì lấy tên người liên hệ làm tên Lead', () => { const c = checkRow(row({ name: '', contactName: 'Nguyễn Xuân Đức', phone: '0943818183' })); assert.ok(c.ok); if (c.ok) assert.equal(c.value.name, 'Nguyễn Xuân Đức'); assert.equal(rowsFrom([['Người liên hệ', 'SĐT'], ['A', '0901234567']]).error, null); });
   it('dòng hợp lệ trả về khóa chuẩn hóa', () => { const c = checkRow(row({ phone: '+84 901 234 567', email: ' A@B.VN ' })); assert.ok(c.ok); if (c.ok) { assert.equal(c.value.phoneKey, '0901234567'); assert.equal(c.value.emailKey, 'a@b.vn'); } });
 });
