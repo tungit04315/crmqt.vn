@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Search } from 'lucide-react';
+import { Download, FileUp, Plus, Search } from 'lucide-react';
+import { download } from '@/lib/api';
+import LeadImportModal from '@/components/leads/LeadImportModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { listLeads } from '@/lib/leads';
 import { LEAD_COLOR, LEAD_STATUS, type Lead } from '@/types/lead';
@@ -11,7 +13,11 @@ export default function LeadsPage() {
   const { profile } = useAuth();
   const [rows, setRows] = useState<Lead[] | null>(null); const [error, setError] = useState(false);
   const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [page, setPage] = useState(0);
-  useEffect(() => { if (profile) listLeads(profile).then(setRows).catch(() => setError(true)); }, [profile]);
+  const [importing, setImporting] = useState(false), [exportErr, setExportErr] = useState<string | null>(null), [exporting, setExporting] = useState(false);
+  const reload = () => { if (profile) listLeads(profile).then(r => { setRows(r); setError(false); }).catch(() => setError(true)); };
+  useEffect(() => { reload(); }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const canIO = ['super_admin', 'director', 'manager', 'sales'].includes(profile?.role ?? '');
+  async function exportCsv() { if (exporting) return; setExporting(true); setExportErr(null); try { await download(`/api/leads/export?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}`, 'danh-sach-lead.csv'); } catch (e) { setExportErr(e instanceof Error ? e.message : 'Không xuất được.'); } finally { setExporting(false); } }
   const all = rows ?? [];
   const list = useMemo(() => all.filter(l => (!st || l.status === st) && (!q || [l.name, l.code, l.contactName, l.phone, l.email].some(x => x?.toLowerCase().includes(q.toLowerCase())))), [all, q, st]);
   const conv = all.filter(l => l.status === 'converted').length;
@@ -20,8 +26,11 @@ export default function LeadsPage() {
   return (<div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold text-slate-900">Khách hàng tiềm năng (Lead)</h1>
       <p className="text-sm text-slate-500">Tiếp nhận, theo dõi và chuyển đổi Lead thành khách hàng.</p></div>
-      <div className="flex gap-2"><Link href="/customers" className="flex h-9 items-center rounded-lg border border-blue-200 bg-white px-4 text-sm font-medium text-blue-700">Danh sách khách hàng</Link>
+      <div className="flex flex-wrap gap-2">{canIO && <><button onClick={() => setImporting(true)} className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"><FileUp size={15} />Nhập dữ liệu</button>
+        <button onClick={exportCsv} disabled={exporting} className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"><Download size={15} />{exporting ? 'Đang xuất…' : 'Xuất dữ liệu'}</button></>}<Link href="/customers" className="flex h-9 items-center rounded-lg border border-blue-200 bg-white px-4 text-sm font-medium text-blue-700">Danh sách khách hàng</Link>
         <Link href="/leads/new" className="flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white"><Plus size={16} />Tiếp nhận Lead</Link></div></div>
+    {exportErr && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{exportErr}</p>}
+    {importing && <LeadImportModal onClose={() => setImporting(false)} onDone={reload} />}
     <div className="grid grid-cols-2 gap-3 md:grid-cols-5">{stats.map(([l, n]) => <div key={l as string} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><div className="text-xs text-slate-500">{l}</div><b className="text-2xl">{n}</b></div>)}</div>
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="mb-3 flex flex-wrap gap-2"><div className="relative min-w-[240px] flex-1"><Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
