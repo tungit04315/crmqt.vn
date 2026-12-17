@@ -44,6 +44,7 @@ export const ROUTE_PATTERNS: string[] = [
   "/hr/new",
   "/leads",
   "/leads/[id]",
+  "/leads/[id]/edit",
   "/leads/new",
   "/login",
   "/notifications",

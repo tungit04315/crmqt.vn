@@ -12,10 +12,10 @@ const WRITE_ROLES = ['super_admin', 'director', 'manager', 'sales'];
 const db = () => adminDb();
 interface Known { kind: 'Lead' | 'Khách hàng'; code: string; name: string }
 
-async function loadKnown(orgId: string) {
+export async function loadKnown(orgId: string, excludeLeadId?: string) {
   const [ls, cs] = await Promise.all([db().collection('leads').where('organizationId', '==', orgId).get(), db().collection('customers').where('organizationId', '==', orgId).get()]);
   const phones = new Map<string, Known>(), emails = new Map<string, Known>();
-  const add = (kind: Known['kind'], docs: FirebaseFirestore.QueryDocumentSnapshot[]) => { for (const d of docs) { const v = d.data(); if (v.deletedAt) continue; const k: Known = { kind, code: v.code ?? '', name: v.name ?? '' }, p = normPhone(String(v.phone ?? '')), e = normEmail(String(v.email ?? '')); if (p && !phones.has(p)) phones.set(p, k); if (e && !emails.has(e)) emails.set(e, k); } };
+  const add = (kind: Known['kind'], docs: FirebaseFirestore.QueryDocumentSnapshot[]) => { for (const d of docs) { const v = d.data(); if (v.deletedAt || (kind === 'Lead' && d.id === excludeLeadId)) continue; const k: Known = { kind, code: v.code ?? '', name: v.name ?? '' }, p = normPhone(String(v.phone ?? '')), e = normEmail(String(v.email ?? '')); if (p && !phones.has(p)) phones.set(p, k); if (e && !emails.has(e)) emails.set(e, k); } };
   add('Lead', ls.docs); add('Khách hàng', cs.docs);
   return { phones, emails };
 }
