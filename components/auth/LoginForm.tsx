@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import Loader3D from '@/components/ui/Loader3D';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
 import { normalizePrefs } from '@/lib/profile-core';
 import { toMessage, useAuth } from '@/contexts/AuthContext';
@@ -36,6 +37,7 @@ export default function LoginForm() {
   const input = 'h-[46px] w-full rounded-md border border-slate-200 bg-white pl-11 pr-11 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 
   return (<section className="relative flex flex-1 items-center justify-center overflow-hidden bg-white p-6">
+    {(busy !== null || status === 'authenticated') && <Loader3D overlay label={status === 'authenticated' ? 'Đang vào hệ thống' : 'Đang đăng nhập'} />}
     <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-blue-50" /><div className="absolute -bottom-32 -right-20 h-80 w-80 rounded-full bg-blue-50" />
     <div className="relative w-full max-w-[500px] rounded-2xl border border-slate-100 bg-white p-8 shadow-[0_10px_40px_rgba(30,64,175,0.08)] sm:p-10">
       <div className="flex justify-center"><Brand /></div>
