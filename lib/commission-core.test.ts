@@ -29,4 +29,9 @@ describe('chia & tính hoa hồng', () => {
     const r = computeAll(s, [{ employeeId: 'a', kind: 'web', part: 'sign', code: 'H1', revenue: 40_000_000 }, { employeeId: 'a', kind: null, part: 'sign', code: 'H2', revenue: 30_000_000 }, { employeeId: 'a', kind: 'seo', part: 'collect', code: 'H3', revenue: 10_000_000 }, { employeeId: 'b', kind: 'web', part: 'sign', code: 'H4', revenue: 20_000_000 }]);
     assert.equal(r.get('a')!.commission, 2_500_000 + 1_000_000); assert.equal(r.get('a')!.revenue, 80_000_000); assert.equal(r.get('a')!.groups.length, 2); assert.equal(r.get('b')!.commission, 600_000);
   });
+  it('hợp đồng mẫu tùy chỉnh: có bảng riêng thì dùng bảng riêng, không thì bảng chung', () => {
+    const s = { ...DEFAULT_SETTINGS, commission: { ...DEFAULT_SETTINGS.commission, method: 'progressive' as const, tiers: [{ from: 0, rate: 3 }], byKind: { web: null, seo: null, tick: null, 'custom:LOGO': [{ from: 0, rate: 10 }] } } };
+    const r = computeAll(s, [{ employeeId: 'a', kind: 'custom:LOGO', part: 'sign', code: 'H1', revenue: 10_000_000 }, { employeeId: 'a', kind: 'custom:KHAC', part: 'sign', code: 'H2', revenue: 10_000_000 }]).get('a')!;
+    assert.equal(r.commission, 1_000_000 + 300_000); assert.ok(r.groups.some(g => g.label === 'Bảng riêng LOGO'));
+  });
 });

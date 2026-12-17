@@ -56,7 +56,7 @@ const canSend = (c: Ctx, d: CDoc) => { const a = actorOf(c); return ccan.create(
 export async function sendForSignature(c: Ctx, id: string, raw: unknown) {
   const d = (await loadContract(c, id)) as Row, cfg = signConfig();
   if (!canSend(c, d)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền gửi hợp đồng này để ký.');
-  if (!d.docKind || !d.doc) throw new HttpError(422, 'not-doc-contract', 'Chỉ gửi ký điện tử được hợp đồng tạo theo loại Web/SEO/Tích xanh.');
+  if (!d.docKind || !d.doc) throw new HttpError(422, 'not-doc-contract', 'Chỉ gửi ký điện tử được hợp đồng tạo theo loại có sẵn của hệ thống hoặc theo mẫu hợp đồng tùy chỉnh.');
   if (d.status !== 'pending_signature') throw new HttpError(409, 'bad-status', 'Chỉ gửi ký khi hợp đồng ở trạng thái “Chờ ký” (đã được duyệt).');
   if (d.signing?.status === 'signed') throw new HttpError(409, 'already-signed', 'Hợp đồng đã được ký, không thể gửi lại.');
   if (!cfg.baseUrl) throw new HttpError(503, 'not-configured', 'Chưa cấu hình APP_BASE_URL nên không tạo được liên kết ký.');

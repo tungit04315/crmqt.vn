@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { commissionFor, DEFAULT_SETTINGS, parseSettings, parseTiers, proratedSalary, standardDaysOf, tiersFor } from './payroll-core';
+import { commissionFor, DEFAULT_SETTINGS, parseSettings, kindKeyOf, kindName, parseTiers, proratedSalary, standardDaysOf, tiersFor } from './payroll-core';
 
 const T = [{ from: 0, rate: 3 }, { from: 50_000_000, rate: 5 }, { from: 100_000_000, rate: 7 }];
 describe('hoa hồng bậc thang', () => {
@@ -26,4 +26,12 @@ describe('cấu hình & ngày công', () => {
     assert.equal(standardDaysOf(DEFAULT_SETTINGS, '2026-12'), 27);
   });
   it('lương theo ngày công', () => { assert.equal(proratedSalary(10_400_000, 26, 20), 8_000_000); assert.equal(proratedSalary(1, 0, 5), 0); });
+  it('bảng hoa hồng riêng cho mẫu hợp đồng tùy chỉnh: giữ khóa custom:, bỏ khóa lạ, đặt tên', () => {
+    const r = parseSettings({ ...DEFAULT_SETTINGS, commission: { ...DEFAULT_SETTINGS.commission, byKind: { 'custom:HĐDV-LOGO': [{ from: 0, rate: 7 }], 'custom:RONG': [], 'bậy.bạ': [{ from: 0, rate: 1 }], 'custom:a.b': [{ from: 0, rate: 1 }] } } });
+    assert.ok(r.ok); if (!r.ok) return; const b = r.value.commission.byKind;
+    assert.equal(b['custom:HĐDV-LOGO']?.[0].rate, 7); assert.equal(b['custom:RONG'], null); assert.ok(!('bậy.bạ' in b) && !('custom:a.b' in b));
+    assert.equal(tiersFor(r.value, 'custom:HĐDV-LOGO')[0].rate, 7); assert.equal(tiersFor(r.value, 'custom:RONG'), r.value.commission.tiers);
+    assert.equal(kindName('custom:HĐDV-LOGO'), 'HĐDV-LOGO'); assert.equal(kindName('custom:X', { 'custom:X': 'Logo' }), 'Logo'); assert.equal(kindName('seo'), 'SEO');
+    assert.equal(kindKeyOf('custom', 'HĐDV-LOGO'), 'custom:HĐDV-LOGO'); assert.equal(kindKeyOf('custom', ''), null); assert.equal(kindKeyOf('web'), 'web'); assert.equal(kindKeyOf(null), null);
+  });
 });

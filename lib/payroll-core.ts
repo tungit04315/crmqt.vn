@@ -2,6 +2,11 @@
 export const KINDS = ['web', 'seo', 'tick'] as const;
 export type SvcKind = (typeof KINDS)[number];
 export const KIND_NAMES: Record<SvcKind, string> = { web: 'Thiết kế Web', seo: 'SEO', tick: 'Tích xanh' };
+/** Khóa loại dịch vụ dùng cho bảng hoa hồng riêng: web/seo/tick hoặc `custom:<mã loại của mẫu hợp đồng tùy chỉnh>`. */
+export const CUSTOM_PREFIX = 'custom:';
+export const kindKeyOf = (docKind: string | null | undefined, templateCode?: string | null): string | null => (docKind === 'custom' ? (templateCode ? `${CUSTOM_PREFIX}${templateCode}` : null) : docKind ?? null);
+export const kindName = (key: string, names: Record<string, string> = {}): string => names[key] ?? (KIND_NAMES as Record<string, string>)[key] ?? (key.startsWith(CUSTOM_PREFIX) ? key.slice(CUSTOM_PREFIX.length) : key);
+const MAX_CUSTOM_KINDS = 50;
 export interface Tier { from: number; rate: number }
 export interface PayrollSettings {
   standardDays: { mode: 'fixed' | 'auto'; fixed: number };
@@ -10,7 +15,7 @@ export interface PayrollSettings {
   workStart: string; workEnd: string; graceMinutes: number; halfDayHours: number; fullDayHours: number;
   office: { lat: number; lng: number; radiusM: number } | null;
   payday: number;
-  commission: { method: 'progressive' | 'whole'; tiers: Tier[]; byKind: Record<SvcKind, Tier[] | null>; onSignPercent: number };
+  commission: { method: 'progressive' | 'whole'; tiers: Tier[]; byKind: Record<string, Tier[] | null>; onSignPercent: number };
 }
 export const DEFAULT_SETTINGS: PayrollSettings = {
   standardDays: { mode: 'auto', fixed: 26 }, workWeekdays: [1, 2, 3, 4, 5, 6], workStart: '08:00', workEnd: '17:30', graceMinutes: 0, halfDayHours: 4, fullDayHours: 8, office: null, payday: 5,
@@ -53,15 +58,16 @@ export function parseSettings(raw: unknown): R<PayrollSettings> {
     office = { lat, lng, radiusM: Math.round(r) };
   }
   const cm = b.commission ?? {}, t = parseTiers(cm.tiers ?? [], 'Bậc hoa hồng chung'); if (!t.ok) return t;
-  const byKind = { web: null, seo: null, tick: null } as Record<SvcKind, Tier[] | null>;
-  for (const k of KINDS) { const v = cm.byKind?.[k]; if (Array.isArray(v) && v.length) { const p = parseTiers(v, `Bậc hoa hồng ${KIND_NAMES[k]}`); if (!p.ok) return p; byKind[k] = p.value; } }
+  const byKind: Record<string, Tier[] | null> = { web: null, seo: null, tick: null }, rawKinds = (cm.byKind && typeof cm.byKind === 'object' ? cm.byKind : {}) as Record<string, unknown>;
+  const keys = [...KINDS as readonly string[], ...Object.keys(rawKinds).filter(k => k.startsWith(CUSTOM_PREFIX) && k.length > CUSTOM_PREFIX.length && k.length <= 60 && !/[./\[\]*`]/.test(k)).slice(0, MAX_CUSTOM_KINDS)];
+  for (const k of keys) { const v = rawKinds[k]; if (Array.isArray(v) && v.length) { const p = parseTiers(v, `Bậc hoa hồng ${kindName(k)}`); if (!p.ok) return p; byKind[k] = p.value; } else if (k.startsWith(CUSTOM_PREFIX)) byKind[k] = null; }
   const sign = num(cm.onSignPercent);
   if (!(sign >= 0 && sign <= 100)) return { ok: false, error: 'Tỷ lệ chi khi ký hợp đồng phải từ 0 đến 100%.' };
   return { ok: true, value: { standardDays: { mode, fixed: mode === 'fixed' ? fixed : (Number.isFinite(fixed) && fixed >= 1 && fixed <= 31 ? fixed : 26) }, workWeekdays: wd, workStart: b.workStart, workEnd: b.workEnd, graceMinutes: grace, halfDayHours: half, fullDayHours: full, office, payday: pay,
     commission: { method: cm.method === 'whole' ? 'whole' : 'progressive', tiers: t.value, byKind, onSignPercent: sign } } };
 }
 /** Bảng bậc thang áp cho một loại dịch vụ: bảng riêng nếu có, không thì bảng chung. */
-export const tiersFor = (s: PayrollSettings, kind: string | null | undefined): Tier[] => ((kind && s.commission.byKind[kind as SvcKind]) || s.commission.tiers);
+export const tiersFor = (s: PayrollSettings, kind: string | null | undefined): Tier[] => ((kind && s.commission.byKind[kind]) || s.commission.tiers);
 
 /** Hoa hồng cho `revenue` (tổng doanh thu tháng của một người). progressive: từng phần; whole: bậc đạt được áp cho toàn bộ. */
 export function commissionFor(revenue: number, tiers: Tier[], method: 'progressive' | 'whole'): number {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Plus, Search, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { KIND_NAMES, type SvcKind } from '@/lib/payroll-core';
+import { kindName } from '@/lib/payroll-core';
 import type { Share } from '@/lib/commission-core';
 import { errMsg } from '@/components/catalog/shared';
 import { Alert, inp } from '@/components/ui/form';
@@ -24,7 +24,7 @@ export default function SplitsView() {
     {err && <Alert>{err}</Alert>}
     <div className={`${panel} p-4`}><div className="relative mb-3 max-w-sm"><Search size={15} className="absolute left-3 top-2.5 text-slate-400" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm mã hợp đồng, khách hàng, người phụ trách…" className="h-9 w-full rounded-lg bg-slate-100 pl-9 text-sm outline-none focus:ring-2 focus:ring-blue-200" /></div>
       {!r ? <p className="p-6 text-center text-sm text-slate-400">Đang tải…</p> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-slate-100 text-left text-xs text-slate-500"><th className="py-2">Hợp đồng</th><th>Khách hàng</th><th>Loại</th><th>Giá trị</th><th>Ngày ký</th><th>Chia hoa hồng</th><th /></tr></thead>
-        <tbody>{list.map(i => <tr key={i.id} className="border-b border-slate-50"><td className="py-2.5 font-mono text-xs">{i.code}</td><td>{i.customer}</td><td>{i.kind ? KIND_NAMES[i.kind as SvcKind] ?? i.kind : '—'}</td><td>{vnd(i.value)}</td><td>{i.signedDate?.split('-').reverse().join('/')}</td>
+        <tbody>{list.map(i => <tr key={i.id} className="border-b border-slate-50"><td className="py-2.5 font-mono text-xs">{i.code}</td><td>{i.customer}</td><td>{i.kind ? kindName(i.kind) : '—'}</td><td>{vnd(i.value)}</td><td>{i.signedDate?.split('-').reverse().join('/')}</td>
           <td className="text-xs">{i.shares.length ? i.shares.map(s => `${name(s.employeeId)} ${s.percent}%`).join(' · ') : i.ownerEmployeeId ? <span className="text-slate-500">{i.owner} 100% (mặc định)</span> : <span className="text-amber-600">{i.owner || '—'} chưa có hồ sơ nhân sự — chưa tính hoa hồng</span>}</td>
           <td><button className="text-xs text-blue-600 hover:underline" onClick={() => setEdit(i)}>Chia</button></td></tr>)}
           {list.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-slate-400">Không có hợp đồng đã ký.</td></tr>}</tbody></table></div>}</div>

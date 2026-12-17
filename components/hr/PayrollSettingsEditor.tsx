@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, Loader2, MapPin, Percent, Plus, Trash2, Wallet } from 'lucide-react';
 import { api } from '@/lib/api';
-import { KIND_NAMES, KINDS, commissionFor, type PayrollSettings, type SvcKind, type Tier } from '@/lib/payroll-core';
+import { CUSTOM_PREFIX, KINDS, commissionFor, kindName, type PayrollSettings, type Tier } from '@/lib/payroll-core';
 import { errMsg } from '@/components/catalog/shared';
 import { Alert, FormCard, inp, L } from '@/components/ui/form';
 import { ghostBtn } from '@/components/ui/kit';
@@ -23,15 +23,16 @@ function TierEditor({ tiers, onChange }: { tiers: Tier[]; onChange: (t: Tier[]) 
 
 export default function PayrollSettingsEditor() {
   const [s, setS] = useState<PayrollSettings | null>(null), [canEdit, setCan] = useState(false), [err, setErr] = useState<string | null>(null), [ok, setOk] = useState(false), [busy, setBusy] = useState(false), [test, setTest] = useState('120000000');
-  const [kindOn, setKindOn] = useState<Record<SvcKind, boolean>>({ web: false, seo: false, tick: false });
-  useEffect(() => { api<{ settings: PayrollSettings; canEdit: boolean }>('/api/payroll/settings').then(r => { setS(r.settings); setCan(r.canEdit); setKindOn({ web: !!r.settings.commission.byKind.web, seo: !!r.settings.commission.byKind.seo, tick: !!r.settings.commission.byKind.tick }); }).catch(e => setErr(errMsg(e, 'Không tải được cấu hình.'))); }, []);
+  const [kindOn, setKindOn] = useState<Record<string, boolean>>({}), [tplNames, setTplNames] = useState<Record<string, string>>({});
+  useEffect(() => { api<{ settings: PayrollSettings; canEdit: boolean }>('/api/payroll/settings').then(r => { setS(r.settings); setCan(r.canEdit); setKindOn(Object.fromEntries(Object.entries(r.settings.commission.byKind).map(([k, v]) => [k, !!v]))); }).catch(e => setErr(errMsg(e, 'Không tải được cấu hình.'))); }, []);
+  useEffect(() => { api<{ items: { code: string; name: string }[] }>('/api/contract-templates').then(r => setTplNames(Object.fromEntries(r.items.map(t => [`${CUSTOM_PREFIX}${t.code}`, t.name])))).catch(() => undefined); }, []);
   if (!s) return err ? <Alert>{err}</Alert> : <p className="p-6 text-sm text-slate-400">Đang tải…</p>;
   const up = (p: Partial<PayrollSettings>) => { setS({ ...s, ...p }); setOk(false); };
   const upC = (p: Partial<PayrollSettings['commission']>) => up({ commission: { ...s.commission, ...p } });
-  const dis = !canEdit;
+  const dis = !canEdit, allKinds: string[] = [...KINDS, ...new Set([...Object.keys(tplNames), ...Object.keys(s.commission.byKind).filter(k => k.startsWith(CUSTOM_PREFIX))])];
   async function save() {
     if (!s || busy) return; setBusy(true); setErr(null); setOk(false);
-    const body = { ...s, commission: { ...s.commission, byKind: Object.fromEntries(KINDS.map(k => [k, kindOn[k] ? s.commission.byKind[k] ?? [] : null])) } };
+    const body = { ...s, commission: { ...s.commission, byKind: Object.fromEntries(allKinds.map(k => [k, kindOn[k] ? s.commission.byKind[k] ?? [] : null])) } };
     try { const r = await api<{ settings: PayrollSettings }>('/api/payroll/settings', { method: 'PUT', json: body }); setS(r.settings); setOk(true); } catch (e) { setErr(errMsg(e, 'Không lưu được.')); } finally { setBusy(false); }
   }
   const rev = Number(test) || 0, tiers = s.commission.tiers.map(t => ({ from: Number(t.from), rate: Number(t.rate) }));
@@ -58,7 +59,7 @@ export default function PayrollSettingsEditor() {
       <L t="Cách áp tỷ lệ"><select className={inp} value={s.commission.method} onChange={e => upC({ method: e.target.value as 'progressive' | 'whole' })}><option value="progressive">Lũy tiến từng phần (phần nào áp % bậc đó)</option><option value="whole">Cả mức (đạt bậc nào áp % đó cho toàn bộ)</option></select></L>
       <L t="Chi khi ký hợp đồng (%)" hint="Phần còn lại chi khi khách thanh toán."><input type="number" min={0} max={100} className={inp} value={s.commission.onSignPercent} onChange={e => upC({ onSignPercent: Number(e.target.value) })} /></L>
       <div className="md:col-span-2 text-xs font-semibold text-slate-700">Bảng bậc thang chung</div><TierEditor tiers={s.commission.tiers} onChange={t => upC({ tiers: t })} />
-      {KINDS.map(k => <div key={k} className="space-y-2 rounded-xl bg-slate-50 p-3 md:col-span-2"><label className="flex items-center gap-2 text-sm font-medium text-slate-800"><input type="checkbox" checked={kindOn[k]} onChange={e => { setKindOn({ ...kindOn, [k]: e.target.checked }); setOk(false); if (e.target.checked && !s.commission.byKind[k]) upC({ byKind: { ...s.commission.byKind, [k]: [{ from: 0, rate: 0 }] } }); }} />Bảng riêng cho {KIND_NAMES[k]}</label>
+      {allKinds.map(k => <div key={k} className="space-y-2 rounded-xl bg-slate-50 p-3 md:col-span-2"><label className="flex items-center gap-2 text-sm font-medium text-slate-800"><input type="checkbox" checked={kindOn[k]} onChange={e => { setKindOn({ ...kindOn, [k]: e.target.checked }); setOk(false); if (e.target.checked && !s.commission.byKind[k]) upC({ byKind: { ...s.commission.byKind, [k]: [{ from: 0, rate: 0 }] } }); }} />Bảng riêng cho {kindName(k, tplNames)}{k.startsWith(CUSTOM_PREFIX) && <span className="text-xs font-normal text-slate-500"> (mẫu hợp đồng tùy chỉnh)</span>}</label>
         {kindOn[k] && <TierEditor tiers={s.commission.byKind[k] ?? []} onChange={t => upC({ byKind: { ...s.commission.byKind, [k]: t } })} />}</div>)}
       <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-3 md:col-span-2"><div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-xs font-semibold text-slate-700">Tính thử (bảng chung): doanh thu</span><input type="number" className={`${inp} w-44`} value={test} onChange={e => setTest(e.target.value)} /><span className="text-xs">đ →</span><b>{vnd(commissionFor(rev, tiers, s.commission.method))} đ</b></div></div>
     </FormCard>

@@ -1,5 +1,5 @@
 // Hoa hồng bán hàng — HÀM THUẦN. Doanh thu ghi nhận theo cách kết hợp: x% khi ký hợp đồng, phần còn lại khi khách thanh toán đủ.
-import { KINDS, commissionFor, tiersFor, type PayrollSettings, type SvcKind } from './payroll-core';
+import { commissionFor, kindName, tiersFor, type PayrollSettings } from './payroll-core';
 
 export interface CContract { id: string; code: string; kind: string | null; value: number; signedDate: string | null; status: string; ownerUid: string }
 export interface CPay { contractId: string; amount: number; paidDate: string }
@@ -42,9 +42,9 @@ export function computeAll(s: PayrollSettings, lines: { employeeId: string; kind
   for (const l of lines) by.set(l.employeeId, [...(by.get(l.employeeId) ?? []), l]);
   const res = new Map<string, CommissionResult>();
   for (const [eid, ls] of by) {
-    const own = (k: string | null) => (k && KINDS.includes(k as SvcKind) && s.commission.byKind[k as SvcKind] ? (k as SvcKind) : null), groups = new Map<string, number>();
+    const own = (k: string | null) => (k && s.commission.byKind[k] ? k : null), groups = new Map<string, number>();
     for (const l of ls) { const g = own(l.kind) ?? 'common'; groups.set(g, (groups.get(g) ?? 0) + l.revenue); }
-    const gr = [...groups].map(([g, revenue]) => ({ label: g === 'common' ? 'Bảng chung' : `Bảng riêng ${g}`, revenue, commission: commissionFor(revenue, g === 'common' ? s.commission.tiers : tiersFor(s, g), s.commission.method) }));
+    const gr = [...groups].map(([g, revenue]) => ({ label: g === 'common' ? 'Bảng chung' : `Bảng riêng ${kindName(g)}`, revenue, commission: commissionFor(revenue, g === 'common' ? s.commission.tiers : tiersFor(s, g), s.commission.method) }));
     res.set(eid, { revenue: ls.reduce((a, l) => a + l.revenue, 0), commission: gr.reduce((a, g) => a + g.commission, 0), groups: gr, detail: ls.map(l => ({ code: l.code, kind: l.kind, part: l.part, revenue: l.revenue })) });
   }
   return res;

@@ -1,4 +1,5 @@
 // Hoa hồng: tính từ hợp đồng đã ký + khoản thu đã nhận (chưa hủy), chia theo `commissionSplits/{contractId}` (mặc định 100% cho người phụ trách).
+import { kindKeyOf } from '../payroll-core';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from './firebase-admin';
 import { HttpError } from './errors';
@@ -9,7 +10,7 @@ import { hrFinance } from '../hr-core';
 
 type Docs = FirebaseFirestore.QueryDocumentSnapshot[];
 const db = () => adminDb();
-const contractOf = (d: FirebaseFirestore.DocumentData, id: string): CContract => ({ id, code: d.code ?? id, kind: d.docKind ?? null, value: Number(d.value) || 0, signedDate: d.signedDate ?? null, status: d.status ?? '', ownerUid: d.ownerUid ?? '' });
+const contractOf = (d: FirebaseFirestore.DocumentData, id: string): CContract => ({ id, code: d.code ?? id, kind: kindKeyOf(d.docKind, (d.doc as { template?: { code?: string } } | null | undefined)?.template?.code), value: Number(d.value) || 0, signedDate: d.signedDate ?? null, status: d.status ?? '', ownerUid: d.ownerUid ?? '' });
 
 /** Hoa hồng của tháng `month` cho từng hồ sơ nhân sự. */
 export async function commissionsFor(orgId: string, month: string, s: PayrollSettings, employees: Docs): Promise<Map<string, CommissionResult>> {
