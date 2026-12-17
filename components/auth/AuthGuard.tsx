@@ -3,11 +3,9 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Role } from '@/types/user';
+import Loader3D from '@/components/ui/Loader3D';
 
-export function AuthLoading() {
-  return <div className="grid min-h-screen place-items-center bg-slate-50">
-    <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" /></div>;
-}
+export function AuthLoading() { return <Loader3D />; }
 
 export default function AuthGuard({ children, roles }: { children: React.ReactNode; roles?: Role[] }) {
   const { status, profile } = useAuth();
