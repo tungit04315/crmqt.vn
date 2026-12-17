@@ -8,11 +8,11 @@ export interface ContractListDto {
   id: string; code: string; title: string; type: ContractType; status: CStatus; effectiveStatus: CEffective; customerId: string; customerCode: string; customerName: string;
   quotationId: string | null; quotationCode: string; value: number; startDate: string | null; endDate: string | null; signedDate: string | null; daysLeft: number | null;
   ownerUid: string; ownerName: string; departmentId: string | null; createdAt: string; updatedAt: string; version: number;
-  /** Loại tạo theo mẫu Web/SEO/Tích xanh (null với hợp đồng nhập tay) — dùng cho báo cáo */ docKind?: ContractKind | null;
+  /** Loại tạo theo mẫu Web/SEO/Tích xanh (null với hợp đồng nhập tay) — dùng cho báo cáo */ docKind?: ContractKind | 'custom' | null;
 }
 export interface ContractDto extends ContractListDto {
   contactId: string | null; representative: string; paymentTerms: string; content: string; opportunityId: string | null; endReason: string; liquidationDate: string | null;
-  versionCount: number; appendixCount: number; submittedBy: string | null; approvedByName: string; docKind: ContractKind | null; contractNumber: string;
+  versionCount: number; appendixCount: number; submittedBy: string | null; approvedByName: string; docKind: ContractKind | 'custom' | null; contractNumber: string;
 }
 interface ChildBase { id: string; contractId: string; contractCode: string; customerName: string; createdByName: string; createdAt: string }
 export interface VersionDto extends ChildBase { versionNo: number; kind: 'draft' | 'signed'; label: string; fileName: string; fileFormat: FileFormat; note: string }

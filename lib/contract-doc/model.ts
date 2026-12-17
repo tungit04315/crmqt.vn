@@ -90,6 +90,7 @@ export function seoEndDate(start: string, timeline: string): string {
 /** Ngày kết thúc suy ra từ nội dung đã lưu (dùng để bù cho hợp đồng tạo trước khi có quy tắc này). */
 export function endDateOfDoc(data: ContractDocData | null | undefined): string | null {
   if (!data) return null;
+  if (data.kind === 'custom') { const k = data.template.endKey, v = k ? data.values[k] : ''; return v ? String(v) : addMonths(data.signDate, 12); }
   if (data.kind === 'web') return data.content.liquidationDate ?? addDays(data.signDate, 30);
   if (data.kind === 'seo') return seoEndDate(data.content.effectiveDate ?? data.signDate, data.content.timeline);
   return addMonths(data.signDate, data.content.validityMonths ?? 1);

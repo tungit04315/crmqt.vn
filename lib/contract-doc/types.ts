@@ -36,7 +36,8 @@ interface Base { contractNumber: string; signDate: string; signPlace?: string; p
 export interface WebData extends Base { kind: 'web'; content: WebContent; features?: Feature[] }
 export interface SeoData extends Base { kind: 'seo'; content: SeoContent }
 export interface TickData extends Base { kind: 'tick'; content: TickContent }
-export type ContractDocData = WebData | SeoData | TickData;
+import type { CustomDoc } from '../contract-template/core';
+export type ContractDocData = WebData | SeoData | TickData | CustomDoc;
 
 /** Định nghĩa tài liệu pdfmake (hàm dựng thuần, không phụ thuộc pdfmake) */
 export type DocDef = Record<string, unknown>;

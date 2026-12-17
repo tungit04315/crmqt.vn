@@ -5,13 +5,13 @@ import { fetchPdfBlob } from '@/lib/api';
 import { notify } from '@/components/ui/notify';
 
 /** Xem trước PDF hợp đồng (do máy chủ dựng từ nội dung đã lưu) trong cửa sổ toàn màn hình trước khi gửi khách ký. Tải về dùng đúng Blob đang xem. */
-export default function ContractPdfPreview({ path, fileName, title, note, onClose }: { path: string; fileName: string; title: string; note?: string; onClose: () => void }) {
+export default function ContractPdfPreview({ path, fileName, title, note, onClose, init }: { init?: { method?: string; json?: unknown }; path: string; fileName: string; title: string; note?: string; onClose: () => void }) {
   const [url, setUrl] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
   const blobRef = useRef<Blob | null>(null); const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     let alive = true, made: string | null = null;
-    fetchPdfBlob(path).then(b => { if (!alive) return; blobRef.current = b; made = URL.createObjectURL(b); setUrl(made); })
+    fetchPdfBlob(path, init).then(b => { if (!alive) return; blobRef.current = b; made = URL.createObjectURL(b); setUrl(made); })
       .catch(e => { if (alive) setErr(e instanceof Error && e.message ? e.message : 'Không tạo được bản xem trước.'); });
     return () => { alive = false; if (made) URL.revokeObjectURL(made); };
   }, [path]);

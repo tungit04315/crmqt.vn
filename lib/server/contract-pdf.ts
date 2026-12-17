@@ -5,15 +5,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSeoDocDefinition, buildTickDocDefinition, buildWebDocDefinition, PAGE, SIG_ID, SIG_LAYOUT } from '../contract-doc/pdf-defs';
 import type { ContractDocData, DocDef } from '../contract-doc/types';
+import { buildCustomDocDefinition } from '../contract-template/pdf';
 import type { SigPos } from './pdf-stamp';
 
-export const buildDocDefinition = (d: ContractDocData): DocDef => (d.kind === 'web' ? buildWebDocDefinition(d) : d.kind === 'seo' ? buildSeoDocDefinition(d) : buildTickDocDefinition(d));
+export const buildDocDefinition = (d: ContractDocData): DocDef => (d.kind === 'custom' ? buildCustomDocDefinition(d) : d.kind === 'web' ? buildWebDocDefinition(d) : d.kind === 'seo' ? buildSeoDocDefinition(d) : buildTickDocDefinition(d));
 
 /** Kích thước/độ lệch khung chữ ký Bên A so với góc trên-trái của khối chữ ký (pt). Tiêu đề cột ~14pt (+ chú thích 13pt ở Tích xanh), vùng trống ký 40–56pt. */
 export const SIG_BOX = { offsetTop: { web: 18, seo: 18, tick: 30 }, height: { web: 36, seo: 36, tick: 52 }, width: 150 } as const;
 
 /** Khung chữ ký của Bên A (cột trái) và Bên B (cột phải), cùng độ lệch/kích thước. */
-export function sigPosition(kind: ContractDocData['kind'], start: { pageNumber: number; left: number; top: number }, side: 'A' | 'B' = 'A'): SigPos {
+export function sigPosition(kindIn: ContractDocData['kind'], start: { pageNumber: number; left: number; top: number }, side: 'A' | 'B' = 'A'): SigPos {
+  const kind = kindIn === 'custom' ? 'web' : kindIn; // mẫu tùy chỉnh dùng cùng khối chữ ký với hợp đồng Web
   const colW = (PAGE.width - PAGE.marginLeft - PAGE.marginRight) / 2, cx = PAGE.marginLeft + colW * (side === 'A' ? 0.5 : 1.5);
   return { page: start.pageNumber, x: cx - SIG_BOX.width / 2, y: start.top + SIG_BOX.offsetTop[kind], width: SIG_BOX.width, height: SIG_BOX.height[kind], evidenceGap: SIG_LAYOUT.nameBelowBox[kind] + SIG_LAYOUT.evidenceGap };
 }

@@ -89,7 +89,8 @@ async function loadSignedContract(c: Ctx, contractId: string) {
 export async function planSuggestion(c: Ctx, contractId: string) {
   mustWrite(c); const d = await loadSignedContract(c, contractId), value = Number(d.value) || 0, doc = d.doc as { kind?: string; content?: Record<string, unknown> } | null | undefined;
   let list;
-  if (doc?.content && doc.kind === 'seo') list = seoInstallments(doc.content as never); else if (doc?.content && doc.kind === 'web') list = webInstallments(doc.content as never); else if (doc?.content && doc.kind === 'tick') list = tickInstallments(doc.content as never);
+  const cu = d.doc as { kind?: string; installments?: unknown } | null | undefined;
+  if (cu?.kind === 'custom' && Array.isArray(cu.installments) && cu.installments.length) list = cu.installments as never; else if (doc?.content && doc.kind === 'seo') list = seoInstallments(doc.content as never); else if (doc?.content && doc.kind === 'web') list = webInstallments(doc.content as never); else if (doc?.content && doc.kind === 'tick') list = tickInstallments(doc.content as never);
   const rows = list ? seoSchedule(value, list) : [{ index: 1, percent: 100, amount: value, condition: 'theo hợp đồng' }];
   const existing = await col('plans').doc(`${c.orgId}_${contractId}`).get();
   return { contractId, code: String(d.code ?? ''), title: String(d.title ?? ''), customerName: String(d.customerName ?? ''), value, signedDate: (d.signedDate as string) ?? null, hasPlan: existing.exists, items: suggestPlan(rows, (d.signedDate as string) ?? null) };

@@ -142,6 +142,7 @@ service cloud.firestore {
     match /contractAppendices/{id} { allow read, write: if false; }
     match /contractRecords/{id} { allow read, write: if false; }
     match /contractRequests/{id} { allow read, write: if false; }
+    match /contractTemplates/{id} { allow read, write: if false; }
     match /contractLinks/{id} { allow read, write: if false; }
 
     match /counters/{cid} {

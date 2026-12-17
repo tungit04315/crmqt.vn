@@ -64,7 +64,7 @@ async function loadQuotes(c: Ctx): Promise<Loaded<QuoteIn>> {
 }
 export async function loadContracts(c: Ctx): Promise<Loaded<ContractIn>> {
   const r = await listContracts(c);
-  return { partial: r.truncated, items: r.items.map(k => ({ ownerUid: k.ownerUid, departmentId: k.departmentId, customerId: k.customerId, customerName: k.customerName, row: { id: k.id, code: k.code, title: k.title, customerName: k.customerName, typeLabel: k.docKind ? KIND_SIGN_FIELDS[k.docKind] : TYPE_LABEL[k.type], status: k.status, effectiveStatus: k.effectiveStatus, statusLabel: C_STATUS_LABEL[k.effectiveStatus] ?? k.effectiveStatus, value: k.value, signedDate: k.signedDate, endDate: k.endDate, createdAt: k.createdAt, ownerUid: k.ownerUid, ownerName: k.ownerName } })) };
+  return { partial: r.truncated, items: r.items.map(k => ({ ownerUid: k.ownerUid, departmentId: k.departmentId, customerId: k.customerId, customerName: k.customerName, row: { id: k.id, code: k.code, title: k.title, customerName: k.customerName, typeLabel: k.docKind ? (k.docKind === 'custom' ? 'Mẫu tùy chỉnh' : KIND_SIGN_FIELDS[k.docKind]) : TYPE_LABEL[k.type], status: k.status, effectiveStatus: k.effectiveStatus, statusLabel: C_STATUS_LABEL[k.effectiveStatus] ?? k.effectiveStatus, value: k.value, signedDate: k.signedDate, endDate: k.endDate, createdAt: k.createdAt, ownerUid: k.ownerUid, ownerName: k.ownerName } })) };
 }
 export async function loadReceivables(c: Ctx): Promise<Loaded<RecvIn>> {
   const [r, p] = await Promise.all([listReceivables(c), listPaymentsInScope(c)]);

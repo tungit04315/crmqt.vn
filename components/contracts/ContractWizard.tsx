@@ -37,7 +37,7 @@ const CONTENT0: Record<ContractKind, Dict> = {
 };
 const initial = (kind: ContractKind): F => ({ customerId: '', contactId: '', contractNumber: '', numberTouched: false, signDate: today(), signPlace: 'Hà Nội', partyA: { ...EMPTY_A }, partyB: { ...EMPTY_B }, content: { ...CONTENT0[kind] }, installments: inst0(kind),
   features: FEATURE_CATALOG.map(f => ({ ...f, included: true })) });
-const fromDoc = (d: ContractDocData, customerId: string, contactId: string): F => {
+const fromDoc = (d: Exclude<ContractDocData, { kind: 'custom' }>, customerId: string, contactId: string): F => {
   const f = initial(d.kind), inc = d.kind === 'web' ? d.features ?? [] : [];
   return { ...f, customerId, contactId, contractNumber: d.contractNumber, numberTouched: true, signDate: d.signDate, signPlace: d.signPlace ?? '', partyA: { ...EMPTY_A, ...dict(d.partyA) }, partyB: { ...EMPTY_B, ...dict(d.partyB) }, content: { ...CONTENT0[d.kind], ...dict(d.content) }, installments: (d.kind === 'seo' ? seoInstallments(d.content) : d.kind === 'web' ? webInstallments(d.content) : tickInstallments(d.content)).map(x => ({ percent: str(x.percent), condition: x.condition })),
     features: d.kind === 'web' ? [...FEATURE_CATALOG.map(c => { const m = inc.find(x => x.name === c.name); return { ...c, description: m?.description ?? c.description, included: !!m }; }), ...inc.filter(x => !FEATURE_CATALOG.some(c => c.name === x.name)).map(x => ({ id: `c-${x.name}`, name: x.name, description: x.description ?? '', included: true, custom: true }))] : f.features };
@@ -55,6 +55,7 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
   useEffect(() => { // nạp dữ liệu ban đầu
     if (mode === 'edit') { api<ContractDetail>(`/api/contracts/${id}`).then(d => {
       if (!d.doc || !d.can.edit) { setFatal(d.doc ? 'Chỉ chỉnh sửa trực tiếp được hợp đồng ở trạng thái dự thảo và khi bạn có quyền.' : 'Hợp đồng này không tạo theo loại Web/SEO/Tích xanh.'); return; }
+      if (d.doc.kind === 'custom') { setFatal('Hợp đồng này tạo từ mẫu tùy chỉnh, hãy mở bằng trang chỉnh sửa của hợp đồng.'); return; }
       setKind(d.doc.kind); setVersion(d.contract.version); setLocked(!!d.contract.quotationId); setF(fromDoc(d.doc, d.contract.customerId, d.contract.contactId ?? ''));
     }).catch(e => setFatal(errMsg(e, 'Không tải được hợp đồng.'))); return; }
     if (!kindProp) return;

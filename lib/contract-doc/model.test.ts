@@ -65,7 +65,7 @@ test('seo: 1 đợt 100%, đợt cuối tự là phần còn lại, từ chối 
   const mk = (installments: unknown) => parseDocContract('seo', { ...seo, content: { ...seo.content, installments } });
   const one = mk([{ percent: '100', condition: 'ngay sau khi ký' }]); assert.ok(one.ok);
   const two = mk([{ percent: '33.3', condition: 'a' }, { percent: '', condition: 'b' }]); assert.ok(two.ok);
-  if (two.ok) assert.equal((two.value.data.content as { installments: { percent: number }[] }).installments[1].percent, 66.7);
+  if (two.ok) assert.equal((two.value.data as unknown as { content: { installments: { percent: number }[] } }).content.installments[1].percent, 66.7);
   assert.ok(!mk([]).ok); assert.ok(!mk([{ percent: 100, condition: 'a' }, { percent: 0, condition: 'b' }]).ok);
   assert.ok(!mk([{ percent: -5, condition: 'a' }, { percent: 0, condition: 'b' }]).ok); assert.ok(!mk([{ percent: 50, condition: '' }, { percent: 0, condition: 'b' }]).ok);
 });

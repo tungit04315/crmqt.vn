@@ -24,7 +24,7 @@ export async function download(path: string, filename: string) {
   a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 /** Tải PDF (cần Bearer token) về dạng Blob để xem trước trong trang. */
-export async function fetchPdfBlob(path: string): Promise<Blob> { return new Blob([await (await call(path)).blob()], { type: 'application/pdf' }); }
+export async function fetchPdfBlob(path: string, init?: { method?: string; json?: unknown }): Promise<Blob> { return new Blob([await (await call(path, init)).blob()], { type: 'application/pdf' }); }
 /** Mở PDF (cần Bearer token) trong tab mới. Mở tab ngay khi bấm để trình duyệt không chặn cửa sổ bật lên. */
 export async function viewPdf(path: string) {
   const w = window.open('', '_blank');

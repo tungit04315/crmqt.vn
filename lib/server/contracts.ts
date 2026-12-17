@@ -13,9 +13,11 @@ import {
 } from '../contract-core';
 import type { AppendixDto, ContractDetail, ContractDto, ContractFlags, ContractHistoryDto, ContractListDto, ListKind, RecordDto, RequestDto, VersionDto } from '@/types/contract';
 import type { ContactInfo, CustomerInfo } from '@/types/quotation';
-import { contractNumberPrefix, endDateOfDoc, parseDocContract, randomContractTail, suggestContractNumber } from '../contract-doc/model';
+import { contractNumberPrefix, endDateOfDoc, initialsOf, parseDocContract, randomContractTail, stripUndefined, suggestContractNumber } from '../contract-doc/model';
 import type { ContractDocData, ContractKind, PartyB } from '../contract-doc/types';
 import { renderContractPdf } from './contract-pdf';
+import { activeTemplate } from './contract-templates';
+import { parseCustomContract } from '../contract-template/core';
 import { getCompany } from './company';
 import { assertCustomerAccess } from './customer-access';
 
@@ -30,7 +32,7 @@ const requestIdOf = (raw: unknown) => { const r = body(raw).requestId; if (typeo
 export interface CDoc extends ContractInput {
   organizationId: string; code: string; status: CStatus; customerName: string; customerCode: string; quotationId: string | null; quotationCode: string;
   ownerUid: string; ownerName: string; departmentId: string | null; branchId: string | null; signedDate: string | null; endReason: string; liquidationDate: string | null;
-  docKind?: ContractKind | null; contractNumber?: string; doc?: ContractDocData | null;
+  docKind?: ContractKind | 'custom' | null; contractNumber?: string; doc?: ContractDocData | null;
   versionCount: number; appendixCount: number; submittedBy: string | null; approvedByName: string; version: number; deletedAt: Timestamp | null; createdAt: Timestamp; updatedAt: Timestamp;
 }
 export const owned = (d: CDoc): COwned => ({ ownerUid: d.ownerUid, departmentId: d.departmentId, status: d.status, submittedBy: d.submittedBy });
@@ -167,19 +169,27 @@ export async function docDefaults(c: Ctx) {
   const partyB: Partial<PartyB> = (s?.partyB as Partial<PartyB> | undefined) ?? { companyName: co?.name ?? '', taxCode: co?.taxCode ?? '', address: co?.address ?? '', hotline: co?.phone ?? '', email: co?.email ?? '', bankAccount: co?.bankAccount ?? '', bankName: co?.bankName ?? '', bankHolder: co?.bankHolder ?? '' };
   return { partyB };
 }
+const customNumberPrefix = (code: string, signDate: string, rep: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(signDate); return m ? `${m[3]}${m[2]}${m[1].slice(2)}${initialsOf(rep) || 'KH'}/${code}` : ''; };
+/** Kiểm tra dữ liệu hợp đồng tạo từ mẫu tùy chỉnh theo mẫu ĐANG DÙNG (máy chủ tự nạp mẫu, không tin bản mẫu từ client). */
+async function customParsed(c: Ctx, b: Record<string, unknown>) {
+  const { tpl, ref } = await activeTemplate(c, typeof b.templateId === 'string' ? b.templateId : ''), r = parseCustomContract(tpl, ref, b.doc);
+  return r.ok ? { ...r, value: { ...r.value, data: stripUndefined(r.value.data) } } : r;
+}
 /** Gợi ý số hợp đồng kế tiếp: ddMMyy + chữ cái đầu (không dấu) + /mã loại/ + 5 chữ số ngẫu nhiên, không trùng số đã dùng. */
-export async function nextDocNumber(c: Ctx, kind: string, signDate: string, rep: string) {
+export async function nextDocNumber(c: Ctx, kind: string, signDate: string, rep: string, templateId = '') {
   const a = actorOf(c); if (!ccan.create(a)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền tạo hợp đồng.');
-  if (kind !== 'web' && kind !== 'seo' && kind !== 'tick') throw new HttpError(400, 'invalid', 'Loại hợp đồng không hợp lệ.');
-  const prefix = contractNumberPrefix(kind, signDate, rep); if (!prefix) throw new HttpError(400, 'invalid', 'Ngày ký không hợp lệ.');
+  if (kind !== 'web' && kind !== 'seo' && kind !== 'tick' && kind !== 'custom') throw new HttpError(400, 'invalid', 'Loại hợp đồng không hợp lệ.');
+  const code = kind === 'custom' ? (await activeTemplate(c, templateId)).tpl.code : '';
+  const prefix = kind === 'custom' ? customNumberPrefix(code, signDate, rep) : contractNumberPrefix(kind, signDate, rep); if (!prefix) throw new HttpError(400, 'invalid', 'Ngày ký không hợp lệ.');
   const snap = await adminDb().collection(COL.numbers).where('contractNumber', '>=', prefix).where('contractNumber', '<', `${prefix}0`).get();
   const used = snap.docs.filter(d => d.data().organizationId === c.orgId).map(d => String(d.data().contractNumber ?? ''));
-  return { number: suggestContractNumber(kind, signDate, rep, randomContractTail(prefix, used)) };
+  const tail = randomContractTail(prefix, used);
+  return { number: kind === 'custom' ? `${prefix}/${tail}` : suggestContractNumber(kind, signDate, rep, tail) };
 }
 export async function createDocContract(c: Ctx, raw: unknown) {
   const a = actorOf(c); if (!ccan.create(a)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền tạo hợp đồng.');
   const b = body(raw), requestId = requestIdOf(raw), db = adminDb();
-  const doc = parseDocContract(b.docKind, b.doc); if (!doc.ok) throw new HttpError(400, 'invalid', doc.error);
+  const doc = b.docKind === 'custom' ? await customParsed(c, b) : parseDocContract(b.docKind, b.doc); if (!doc.ok) throw new HttpError(400, 'invalid', doc.error);
   let customerId = typeof b.customerId === 'string' ? b.customerId : ''; if (!customerId) throw new HttpError(400, 'invalid', 'Vui lòng chọn khách hàng.');
   let quotation: { id: string; code: string } | null = null, owner = { uid: c.uid, name: c.name, departmentId: c.departmentId, branchId: c.branchId };
   const quotationId = typeof b.quotationId === 'string' && b.quotationId ? b.quotationId : null;
@@ -216,8 +226,9 @@ export async function createDocContract(c: Ctx, raw: unknown) {
 export async function updateDocContract(c: Ctx, id: string, raw: unknown) {
   const b = body(raw), version = b.version; if (typeof version !== 'number') throw new HttpError(400, 'invalid', 'Thiếu số phiên bản.');
   const pre = await loadContract(c, id); if (!pre.docKind) throw new HttpError(422, 'not-doc-contract', 'Hợp đồng này không tạo theo loại Web/SEO/Tích xanh.');
-  const doc = parseDocContract(pre.docKind, b.doc); if (!doc.ok) throw new HttpError(400, 'invalid', doc.error);
-  const d = doc.value, db = adminDb(), orgId = c.orgId, oldNum = pre.contractNumber ?? '';
+  const old = pre.doc as { template?: unknown; templateId?: string; templateVersion?: number } | null | undefined;
+  const doc = pre.docKind === 'custom' ? parseCustomContract(old!.template as never, { id: old!.templateId ?? '', version: old!.templateVersion ?? 1 }, b.doc) : parseDocContract(pre.docKind, b.doc); if (!doc.ok) throw new HttpError(400, 'invalid', doc.error);
+  const d = { ...doc.value, data: stripUndefined(doc.value.data) }, db = adminDb(), orgId = c.orgId, oldNum = pre.contractNumber ?? '';
   const nref = db.doc(`${COL.numbers}/${numberKey(orgId, d.data.contractNumber)}`), oref = oldNum ? db.doc(`${COL.numbers}/${numberKey(orgId, oldNum)}`) : null, same = !!oref && oref.path === nref.path;
   const ref = col('contracts').doc(id);
   return db.runTransaction(async tx => {
