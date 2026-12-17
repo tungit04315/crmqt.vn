@@ -90,6 +90,21 @@ export function parseTemplate(rawIn: unknown): R<ContractTemplate> {
   return { ok: true, value: { name, code, docTitle, description, preamble, intro, fields, valueKey, endKey, payment: { enabled, installments }, sections } };
 }
 
+/** Tóm tắt thay đổi giữa hai phiên bản mẫu (cho nhật ký). */
+export function templateChanges(a: ContractTemplate, b: ContractTemplate): string[] {
+  const out: string[] = [], simple: [keyof ContractTemplate, string][] = [['name', 'Tên mẫu'], ['code', 'Mã loại'], ['docTitle', 'Tiêu đề hợp đồng'], ['description', 'Mô tả'], ['preamble', 'Phần “Căn cứ”'], ['intro', 'Câu dẫn'], ['valueKey', 'Trường giá trị'], ['endKey', 'Trường ngày kết thúc']];
+  for (const [k, l] of simple) if (a[k] !== b[k]) out.push(`Đổi ${l}`);
+  const fa = new Map(a.fields.map(f => [f.key, f])), fb = new Map(b.fields.map(f => [f.key, f]));
+  for (const [k, f] of fb) { const o = fa.get(k); if (!o) out.push(`Thêm trường “${f.label}”`); else if (JSON.stringify(o) !== JSON.stringify(f)) out.push(`Sửa trường “${f.label}”`); }
+  for (const [k, f] of fa) if (!fb.has(k)) out.push(`Xóa trường “${f.label}”`);
+  if (JSON.stringify(a.payment) !== JSON.stringify(b.payment)) out.push('Sửa phần thanh toán');
+  const sa = new Map(a.sections.map(s => [s.title, s])), sb = new Map(b.sections.map(s => [s.title, s]));
+  for (const [k, s] of sb) { const o = sa.get(k); if (!o) out.push(`Thêm “${s.title}”`); else if (o.body !== s.body || o.appendix !== s.appendix) out.push(`Sửa nội dung “${s.title}”`); }
+  for (const k of sa.keys()) if (!sb.has(k)) out.push(`Xóa “${k}”`);
+  if (!out.length && JSON.stringify(a.sections.map(s => s.title)) !== JSON.stringify(b.sections.map(s => s.title))) out.push('Đổi thứ tự điều khoản');
+  return out.length ? out : ['Lưu lại (không đổi nội dung)'];
+}
+
 // ---------------- Dữ liệu hợp đồng tạo từ mẫu ----------------
 export interface CustomDoc {
   kind: 'custom'; templateId: string; templateVersion: number; template: ContractTemplate;

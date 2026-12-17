@@ -9,6 +9,7 @@ import { Alert, area, inp, L } from '@/components/ui/form';
 import { MAX_INSTALLMENTS } from '@/lib/contract-doc/payment';
 import { availableVars, FIELD_TYPE_LABEL, parseTemplate, VAR_LABEL, type ContractTemplate, type FieldType, type StoredTemplate, type TplField, type TplSection } from '@/lib/contract-template/core';
 import ContractPdfPreview from './ContractPdfPreview';
+import TemplateHistory from './TemplateHistory';
 import { btn, errMsg } from './ui';
 
 const blank = (): ContractTemplate => ({ name: '', code: '', docTitle: '', description: '', preamble: 'Căn cứ Bộ luật Dân sự số 91/2015/QH13 do Quốc hội nước CHXHCN Việt Nam thông qua ngày 24/11/2015;\nCăn cứ Luật Thương mại số 36/2005/QH11 do Quốc hội nước CHXHCN Việt Nam thông qua ngày 14/06/2005;\nCăn cứ vào nhu cầu và khả năng của hai Bên.',
@@ -94,6 +95,7 @@ export default function TemplateEditor({ mode }: { mode: 'create' | 'edit' }) {
           <button type="button" aria-label="Xóa Điều" onClick={() => set({ sections: t.sections.filter((_, k) => k !== i) })} className="rounded p-1.5 text-red-600 hover:bg-red-50"><Trash2 size={14} /></button></div>
         <textarea ref={el => { bodyRefs.current[i] = el; }} className={`${area} min-h-[120px] font-mono text-[13px]`} maxLength={12000} value={s.body} onFocus={() => { focused.current = { si: i }; }} onChange={e => setSec(i, { body: e.target.value })} /></div>)}</section>
 
+    {mode === 'edit' && <TemplateHistory id={id} currentVersion={version} />}
     {err && <Alert>{err}</Alert>}
     {!err && check && !check.ok && <p className="text-xs text-amber-600">⚠ {check.error}</p>}
     <div className="flex flex-wrap justify-between gap-2 pt-2"><Link href="/settings/contract-templates" className="inline-flex h-10 items-center rounded-md border border-slate-200 px-4 text-sm">Hủy</Link>

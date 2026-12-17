@@ -46,6 +46,29 @@ describe('quản lý mẫu', () => {
   it('xem thử PDF chỉ dành cho người quản lý mẫu và kiểm tra mẫu', async () => { await fails(T.previewTemplatePdf(salesA, { template: tplIn() }), 403); await fails(T.previewTemplatePdf(dir, { template: tplIn({ valueKey: 'so' }) }), 400); });
 });
 
+describe('nhật ký & khôi phục phiên bản', () => {
+  it('ghi nhật ký tạo/sửa/ngừng dùng kèm tóm tắt thay đổi; chỉ người quản lý xem được', async () => {
+    const id = await mk(); await T.saveTemplate(dir, id, { template: tplIn({ name: 'Logo v2', sections: [{ title: 'ĐIỀU 1', body: '1. Nội dung mới {{so}}', appendix: false }] }), version: 1 });
+    await T.setTemplateStatus(dir, id, 'archived'); await T.setTemplateStatus(dir, id, 'archived');
+    const h = (await T.listTemplateHistory(dir, id)).items; assert.deepEqual(h.map(x => x.action).sort(), ['archive', 'create', 'update']);
+    const up = h.find(x => x.action === 'update')!; assert.equal(up.version, 2); assert.ok(up.changes.includes('Đổi Tên mẫu') && up.changes.includes('Sửa nội dung “ĐIỀU 1”'), up.changes.join('|'));
+    assert.equal(up.byName, 'Tên dir'); await fails(T.listTemplateHistory(salesA, id), 403); await fails(T.listTemplateHistory(other, id), 404);
+  });
+  it('khôi phục tạo phiên bản mới có nội dung cũ, giữ lịch sử, không đổi hợp đồng đã tạo', async () => {
+    const id = await mk(), { id: cid } = await create(salesA, id);
+    await T.saveTemplate(dir, id, { template: tplIn({ name: 'Logo v2' }), version: 1 });
+    const r = await T.restoreTemplateVersion(dir, id, 1); assert.equal(r.version, 3);
+    const cur = (await T.getTemplate(dir, id)).template; assert.equal(cur.name, 'Hợp đồng logo'); assert.equal(cur.version, 3);
+    const h = (await T.listTemplateHistory(dir, id)).items; assert.equal(h.length, 3); assert.ok(h.some(x => x.action === 'restore' && x.version === 3));
+    assert.equal((row(cid).doc as { template: { name: string } }).template.name, 'Hợp đồng logo');
+    await fails(T.restoreTemplateVersion(dir, id, 9), 404); await fails(T.restoreTemplateVersion(dir, id, 'x'), 400); await fails(T.restoreTemplateVersion(salesA, id, 1), 403);
+  });
+  it('không khôi phục nếu mã loại cũ đã bị mẫu khác dùng', async () => {
+    const a = await mk(); await T.saveTemplate(dir, a, { template: tplIn({ code: 'MA-MOI' }), version: 1 }); await mk({ name: 'Mẫu khác' });
+    await fails(T.restoreTemplateVersion(dir, a, 1), 409, 'duplicate-code');
+  });
+});
+
 describe('hợp đồng từ mẫu', () => {
   it('tạo: giá trị/ngày suy ra, docKind custom, bản chụp mẫu, mã HD, dự thảo', async () => {
     const tid = await mk(), { id } = await create(salesA, tid), d = row(id);

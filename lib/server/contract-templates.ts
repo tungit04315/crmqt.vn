@@ -7,9 +7,13 @@ import { HttpError } from './errors';
 import type { Ctx } from './auth';
 import { actorOf } from './opportunities';
 import { ccan } from '../contract-core';
-import { parseTemplate, sampleDoc, type ContractTemplate, type StoredTemplate } from '../contract-template/core';
+import { parseTemplate, sampleDoc, templateChanges, type ContractTemplate, type StoredTemplate } from '../contract-template/core';
 import { renderContractPdf } from './contract-pdf';
 
+export interface TemplateHistory { id: string; version: number; action: 'create' | 'update' | 'archive' | 'unarchive' | 'restore'; changes: string[]; byName: string; at: string }
+/** Mỗi lần tạo/sửa/ngừng dùng/khôi phục ghi một dòng nhật ký kèm bản chụp mẫu (để xem lại và khôi phục). */
+const hist = (c: Ctx, version: number, action: TemplateHistory['action'], template: ContractTemplate, changes: string[]) =>
+  ({ organizationId: c.orgId, version, action, changes: changes.slice(0, 30), template, byUid: c.uid, byName: c.name, at: FieldValue.serverTimestamp() });
 const col = () => adminDb().collection('contractTemplates');
 export const TEMPLATE_ROLES = ['super_admin', 'director'];
 const manage = (c: Ctx) => { if (!TEMPLATE_ROLES.includes(c.role)) throw new HttpError(403, 'forbidden', 'Chỉ Giám đốc hoặc Quản trị viên mới được quản lý mẫu hợp đồng.'); };
@@ -53,21 +57,54 @@ export async function saveTemplate(c: Ctx, id: string | null, raw: unknown) {
       const cur = (await tx.get(ref)).data();
       if (!cur || cur.organizationId !== c.orgId) throw new HttpError(404, 'not-found', 'Không tìm thấy mẫu hợp đồng.');
       if (typeof version === 'number' && cur.version !== version) throw new HttpError(409, 'conflict', 'Mẫu vừa được người khác cập nhật. Vui lòng tải lại trang.');
-      tx.update(ref, { template: t, code: t.code, name: t.name, version: FieldValue.increment(1), updatedBy: c.uid, updatedByName: c.name, updatedAt: FieldValue.serverTimestamp() });
-      return { id, created: false };
+      const next = (cur.version ?? 1) + 1;
+      tx.set(ref.collection('history').doc(`v${next}`), hist(c, next, 'update', t, templateChanges(cur.template as ContractTemplate, t)));
+      tx.update(ref, { template: t, code: t.code, name: t.name, version: next, updatedBy: c.uid, updatedByName: c.name, updatedAt: FieldValue.serverTimestamp() });
+      return { id, created: false, version: next };
     });
   }
   const nid = `tpl_${randomBytes(8).toString('hex')}`;
-  await col().doc(nid).set({ organizationId: c.orgId, template: t, code: t.code, name: t.name, status: 'active', version: 1, createdBy: c.uid, updatedBy: c.uid, updatedByName: c.name, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  const batch = db.runTransaction(async tx => {
+    tx.set(col().doc(nid), { organizationId: c.orgId, template: t, code: t.code, name: t.name, status: 'active', version: 1, createdBy: c.uid, updatedBy: c.uid, updatedByName: c.name, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    tx.set(col().doc(nid).collection('history').doc('v1'), hist(c, 1, 'create', t, ['Tạo mẫu mới']));
+  });
+  await batch;
   return { id: nid, created: true };
 }
 export async function setTemplateStatus(c: Ctx, id: string, status: unknown) {
   manage(c); if (status !== 'active' && status !== 'archived') throw new HttpError(400, 'invalid', 'Trạng thái không hợp lệ.');
-  await loadRaw(c, id); await col().doc(id).update({ status, updatedBy: c.uid, updatedByName: c.name, updatedAt: FieldValue.serverTimestamp() });
+  const cur = await loadRaw(c, id); if ((cur.status === 'archived' ? 'archived' : 'active') === status) return { id, status };
+  await col().doc(id).update({ status, updatedBy: c.uid, updatedByName: c.name, updatedAt: FieldValue.serverTimestamp() });
+  await col().doc(id).collection('history').doc().set(hist(c, cur.version ?? 1, status === 'archived' ? 'archive' : 'unarchive', cur.template as ContractTemplate, [status === 'archived' ? 'Ngừng sử dụng mẫu' : 'Bật lại mẫu']));
   return { id, status };
 }
 /** PDF xem thử từ mẫu đang soạn (chưa cần lưu) với dữ liệu minh họa. */
 export async function previewTemplatePdf(c: Ctx, raw: unknown) {
   manage(c); const p = parseTemplate((raw as { template?: unknown } | null)?.template ?? raw); if (!p.ok) throw new HttpError(400, 'invalid', p.error);
   const { bytes } = await renderContractPdf(sampleDoc(p.value)); return { bytes, fileName: 'xem-thu-mau-hop-dong.pdf' };
+}
+
+/** Nhật ký thay đổi của một mẫu (mới nhất trước). */
+export async function listTemplateHistory(c: Ctx, id: string): Promise<{ items: TemplateHistory[] }> {
+  manage(c); await loadRaw(c, id);
+  const snap = await col().doc(id).collection('history').limit(200).get();
+  const items = snap.docs.map(x => { const d = x.data(); return { id: x.id, version: d.version ?? 0, action: d.action, changes: Array.isArray(d.changes) ? d.changes : [], byName: d.byName ?? '', at: tsIso(d.at) } as TemplateHistory; })
+    .sort((a, b) => (b.at || '').localeCompare(a.at || '') || b.version - a.version);
+  return { items };
+}
+/** Khôi phục nội dung của một phiên bản cũ: tạo phiên bản MỚI có nội dung bằng bản cũ (không xóa lịch sử). */
+export async function restoreTemplateVersion(c: Ctx, id: string, versionIn: unknown) {
+  manage(c); const v = Number(versionIn); if (!Number.isInteger(v) || v < 1) throw new HttpError(400, 'invalid', 'Phiên bản không hợp lệ.');
+  const ref = col().doc(id);
+  return adminDb().runTransaction(async tx => {
+    const cur = (await tx.get(ref)).data(), old = (await tx.get(ref.collection('history').doc(`v${v}`))).data();
+    if (!cur || cur.organizationId !== c.orgId) throw new HttpError(404, 'not-found', 'Không tìm thấy mẫu hợp đồng.');
+    if (!old?.template) throw new HttpError(404, 'not-found', 'Không tìm thấy phiên bản này.');
+    const t = old.template as ContractTemplate, dup = cur.code !== t.code ? await col().where('organizationId', '==', c.orgId).where('code', '==', t.code).limit(2).get() : null;
+    if (dup?.docs.some(x => x.id !== id)) throw new HttpError(409, 'duplicate-code', `Mã loại “${t.code}” của phiên bản này đã được mẫu khác dùng.`);
+    const next = (cur.version ?? 1) + 1;
+    tx.set(ref.collection('history').doc(`v${next}`), hist(c, next, 'restore', t, [`Khôi phục nội dung phiên bản ${v}`]));
+    tx.update(ref, { template: t, code: t.code, name: t.name, version: next, updatedBy: c.uid, updatedByName: c.name, updatedAt: FieldValue.serverTimestamp() });
+    return { id, version: next };
+  });
 }
