@@ -30,3 +30,20 @@ export function CountUp({ to, decimals = 0, locale = 'vi-VN', ms = 1400 }: { to:
   }, [to, ms]);
   return <>{fmt(v)}</>;
 }
+
+/** Thẻ form đăng nhập: nổi lên khi vào trang, nghiêng rất nhẹ (≤3°) theo chuột và đổ bóng động. Tạm dừng nghiêng khi đang gõ (focus trong thẻ) để không gây khó chịu. */
+export function Card3D({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current, host = el?.closest('section'); if (!el || !host || !canMove()) return; let raf = 0;
+    const reset = () => { el.style.setProperty('--cx', '0deg'); el.style.setProperty('--cy', '0deg'); el.style.setProperty('--sx', '0px'); el.style.setProperty('--sy', '10px'); };
+    const move = (e: PointerEvent) => {
+      if (el.contains(document.activeElement) && document.activeElement !== el) { reset(); return; }
+      const r = el.getBoundingClientRect(), x = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (window.innerWidth / 2))), y = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (window.innerHeight / 2)));
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { el.style.setProperty('--cy', `${(x * 3).toFixed(2)}deg`); el.style.setProperty('--cx', `${(-y * 3).toFixed(2)}deg`); el.style.setProperty('--sx', `${(-x * 14).toFixed(1)}px`); el.style.setProperty('--sy', `${(10 - y * 8).toFixed(1)}px`); });
+    };
+    host.addEventListener('pointermove', move); host.addEventListener('pointerleave', reset);
+    return () => { host.removeEventListener('pointermove', move); host.removeEventListener('pointerleave', reset); cancelAnimationFrame(raf); };
+  }, []);
+  return <div ref={box} className={`lg3-card ${className}`}>{children}</div>;
+}

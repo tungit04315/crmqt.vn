@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Loader3D from '@/components/ui/Loader3D';
+import { Card3D } from './LoginFx';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, User } from 'lucide-react';
 import { normalizePrefs } from '@/lib/profile-core';
 import { toMessage, useAuth } from '@/contexts/AuthContext';
@@ -39,8 +40,8 @@ export default function LoginForm() {
   return (<section className="relative flex flex-1 items-center justify-center overflow-hidden bg-white p-6">
     {(busy !== null || status === 'authenticated') && <Loader3D overlay label={status === 'authenticated' ? 'Đang vào hệ thống' : 'Đang đăng nhập'} />}
     <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-blue-50" /><div className="absolute -bottom-32 -right-20 h-80 w-80 rounded-full bg-blue-50" />
-    <div className="relative w-full max-w-[500px] rounded-2xl border border-slate-100 bg-white p-8 shadow-[0_10px_40px_rgba(30,64,175,0.08)] sm:p-10">
-      <div className="flex justify-center"><Brand /></div>
+    <Card3D className="relative w-full max-w-[500px] rounded-2xl border border-slate-100 bg-white p-8 sm:p-10">
+      <div className="flex justify-center"><Brand fx /></div>
       <h2 className="mt-8 text-center text-2xl font-semibold text-[#0b1f4d]">Đăng nhập hệ thống</h2>
       <p className="mt-2 text-center text-sm text-slate-500">Vui lòng nhập tài khoản và mật khẩu để tiếp tục.</p>
       <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
@@ -63,5 +64,5 @@ export default function LoginForm() {
       <button type="button" onClick={google} disabled={disabled} className="flex h-12 w-full items-center justify-center gap-3 rounded-md border border-blue-200 bg-white text-sm font-medium text-slate-800 transition hover:bg-blue-50 disabled:opacity-70">
         {busy === 'google' ? <Loader2 size={18} className="animate-spin" /> : <Google />}Đăng nhập bằng Google</button>
       <p className="mt-8 text-center text-sm text-slate-500">Chưa có tài khoản? <span className="font-medium text-blue-600">Liên hệ quản trị viên</span></p>
-    </div></section>);
+    </Card3D></section>);
 }

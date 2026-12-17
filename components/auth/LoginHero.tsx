@@ -39,7 +39,7 @@ export default function LoginHero() {
     <div className="absolute -right-24 top-20 h-[420px] w-40 rounded-t-3xl bg-gradient-to-b from-blue-300/50 to-blue-100/10" />
     <div aria-hidden="true">{SHAPES.map((x, i) => <div key={i} className="lg3-shape" style={{ ...x.pos, ['--t' as string]: `${x.t}s`, animationDelay: `-${i * 3}s` }}>
       {x.kind === 'cube' ? <div className="lg3-cube3" style={{ ['--s' as string]: `${x.s}px`, ['--r' as string]: `${x.r}s` }}>{[0, 1, 2, 3, 4, 5].map(k => <i key={k} />)}</div> : <div className="lg3-hex" style={{ ['--s' as string]: `${x.s}px`, ['--r' as string]: `${x.r}s` }} />}</div>)}</div>
-    <div className="relative"><Brand size="lg" />
+    <div className="relative"><Brand size="lg" fx />
       <h1 className="mt-10 text-[44px] font-extrabold leading-[1.15] text-[#0b1f4d]">Kết nối khách hàng<br />Kiến tạo tăng trưởng</h1>
       <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-slate-600">Nền tảng quản trị doanh nghiệp toàn diện, giúp bạn quản lý khách hàng, tối ưu quy trình bán hàng và nâng cao hiệu suất làm việc.</p>
       <div className="mt-8 flex gap-10">{features.map(([I, a, b]) => (<div key={b} className="lg3-rise text-sm text-slate-700" style={{ animationDelay: `${0.15 + features.findIndex(f => f[2] === b) * 0.1}s` }}>
