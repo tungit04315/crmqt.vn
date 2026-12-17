@@ -5,8 +5,11 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, CalendarDays, Check, Factory, Globe, Loader2, Mail, Megaphone, Package, Phone, Target, User } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { findDuplicate } from '@/lib/customers';
-import { convertLead, getLead, leadToCustomerInput, setLeadStatus } from '@/lib/leads';
+import { convertLead, deleteLead, getLead, setLeadStatus } from '@/lib/leads';
+import { ApiError } from '@/lib/api';
+import { canManageLead } from '@/lib/lead-core';
+import LeadCare from '@/components/leads/LeadCare';
+import LeadAssign from '@/components/leads/LeadAssign';
 import { LEAD_COLOR, LEAD_STATUS, type Lead, type LeadStatus } from '@/types/lead';
 import type { Customer } from '@/types/customer';
 import { Field, Section } from '@/components/ui/Info';
@@ -31,20 +34,33 @@ function Stepper({ status }: { status: LeadStatus }) {
 export default function LeadDetail() {
   const { id } = useParams<{ id: string }>(); const { profile } = useAuth(); const router = useRouter();
   const [lead, setLead] = useState<Lead | null | undefined>(undefined);
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [dup, setDup] = useState<Pick<Customer, 'id' | 'code' | 'name'> | null>(null);
-  const load = () => profile && getLead(id, profile.organizationId).then(setLead).catch(() => setLead(null));
+  const [busy, setBusy] = useState(false); const [assigning, setAssigning] = useState(false); const [version, setVersion] = useState(0); const [err, setErr] = useState<string | null>(null); const [dup, setDup] = useState<Pick<Customer, 'id' | 'code' | 'name'> | null>(null);
+  const load = () => profile && getLead(id, profile.organizationId).then(l => { setLead(l); setVersion(n => n + 1); }).catch(() => setLead(null));
   useEffect(() => { load(); }, [id, profile]); // eslint-disable-line react-hooks/exhaustive-deps
   if (lead === undefined) return <p className="text-sm text-slate-500">Đang tải…</p>;
   if (!lead || !profile) return <p className="text-sm text-slate-500">Không tìm thấy Lead hoặc bạn không có quyền xem.</p>;
 
-  async function status(s: LeadStatus) { setErr(null); try { await setLeadStatus(id, s); notify.success(`Đã chuyển trạng thái Lead sang “${LEAD_STATUS[s]}”.`); await load(); } catch { setErr('Không cập nhật được trạng thái.'); notify.error('Không cập nhật được trạng thái.', 'Thao tác thất bại'); } }
-  async function convert(existingId?: string) {
-    if (busy || !lead || !profile) return; setBusy(true); setErr(null);
-    try {
-      if (!existingId) { const d = await findDuplicate(profile.organizationId, leadToCustomerInput(lead)); if (d) { setDup(d); return; } }
-      const cid = await convertLead(profile, lead, existingId); notify.success('Đã chuyển Lead thành khách hàng.'); router.replace(`/customers/${cid}`);
-    } catch (e) { const m = (e as Error).message === 'converted' ? 'Lead này đã được chuyển đổi.' : 'Chuyển đổi không thành công. Dữ liệu chưa bị thay đổi.'; setErr(m); notify.error(m, 'Chuyển đổi thất bại'); } finally { setBusy(false); }
+  const fail = (e: unknown, title: string) => { const m = e instanceof ApiError ? e.message : 'Thao tác không thành công.'; setErr(m); notify.error(m, title); };
+  async function status(s: LeadStatus) {
+    if (busy) return; setBusy(true); setErr(null);
+    try { await setLeadStatus(id, s); notify.success(`Đã chuyển trạng thái Lead sang “${LEAD_STATUS[s]}”.`); await load(); }
+    catch (e) { fail(e, 'Thao tác thất bại'); } finally { setBusy(false); }
   }
+  async function convert(existingId?: string) {
+    if (busy) return; setBusy(true); setErr(null);
+    try {
+      const r = await convertLead(id, existingId);
+      if (r.duplicate) { setDup(r.duplicate); return; }
+      notify.success('Đã chuyển Lead thành khách hàng.'); router.replace(`/customers/${r.customerId}`);
+    } catch (e) { fail(e, 'Chuyển đổi thất bại'); } finally { setBusy(false); }
+  }
+  async function remove() {
+    if (busy || !(await confirmDialog({ title: 'Xóa Lead', message: `Xóa Lead ${lead!.code} – ${lead!.name}?`, confirmText: 'Xóa', danger: true }))) return;
+    setBusy(true); setErr(null);
+    try { await deleteLead(id); notify.success('Đã xóa Lead.'); router.replace('/leads'); }
+    catch (e) { fail(e, 'Xóa thất bại'); } finally { setBusy(false); }
+  }
+  const manage = canManageLead(profile, lead);
   const done = lead.status === 'converted', lost = lead.status === 'lost';
   const initials = lead.name.split(' ').slice(-2).map(w => w[0]).join('').toUpperCase();
   const btn = 'flex h-10 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition';
@@ -77,7 +93,9 @@ export default function LeadDetail() {
           <Field icon={Factory} label="Ngành nghề" value={lead.industry} />
           <Field icon={Megaphone} label="Nguồn Lead" value={lead.source} />
           <div className="sm:col-span-2"><Field icon={Package} label="Sản phẩm / dịch vụ quan tâm" value={lead.interest} /></div></div></Section>
-        <Section title="Nhu cầu của khách hàng"><p className={`whitespace-pre-wrap rounded-xl bg-slate-50/70 p-4 text-sm ${lead.need ? 'text-slate-800' : 'text-slate-400'}`}>{lead.need || 'Chưa ghi nhận nhu cầu.'}</p></Section></div>
+        {lead.note && <Section title="Ghi chú"><p className="whitespace-pre-wrap text-sm text-slate-800">{lead.note}</p></Section>}
+        <Section title="Nhu cầu của khách hàng"><p className={`whitespace-pre-wrap rounded-xl bg-slate-50/70 p-4 text-sm ${lead.need ? 'text-slate-800' : 'text-slate-400'}`}>{lead.need || 'Chưa ghi nhận nhu cầu.'}</p></Section>
+        <LeadCare leadId={id} version={version} /></div>
 
       <div className="space-y-4">
         <Section title="Thao tác"><div className="space-y-2">
@@ -88,9 +106,14 @@ export default function LeadDetail() {
             {lead.status === 'contacting' && <button onClick={() => status('qualified')} className={`${btn} bg-blue-600 text-white hover:bg-blue-700`}>Xác minh nhu cầu</button>}
             {lost && <button onClick={() => status('new')} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Mở lại Lead</button>}
             {!lost && <button onClick={async () => (await confirmDialog({ title: 'Lead không tiềm năng', message: 'Đánh dấu Lead này là không tiềm năng?', confirmText: 'Đánh dấu', danger: true })) && status('lost')} className={`${btn} border border-red-200 text-red-600 hover:bg-red-50`}>Không tiềm năng</button>}</>}
+          {!done && <Link href={`/leads/${id}/edit`} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Sửa thông tin</Link>}
+          {!done && manage && <button onClick={() => setAssigning(true)} disabled={busy} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>Giao lại cho người khác</button>}
+          {!done && manage && <button onClick={remove} disabled={busy} className={`${btn} text-red-600 hover:bg-red-50`}>Xóa Lead</button>}
           {lead.status === 'new' || lead.status === 'contacting' ? <p className="pt-1 text-[11px] text-slate-400">Chuyển đổi chỉ khả dụng khi Lead đã được xác minh nhu cầu.</p> : null}</div></Section>
         <Section title="Thông tin hệ thống"><div className="space-y-3">
           <Field icon={Target} label="Mã Lead" value={lead.code} />
           <Field icon={CalendarDays} label="Ngày tiếp nhận" value={fmt(lead.createdAt)} />
-          <Field icon={CalendarDays} label="Cập nhật gần nhất" value={fmt(lead.updatedAt)} /></div></Section></div></div></div>);
+          <Field icon={CalendarDays} label="Cập nhật gần nhất" value={fmt(lead.updatedAt)} /></div></Section></div></div>
+    {assigning && <LeadAssign leadId={id} ownerUid={lead.ownerUid} onClose={() => setAssigning(false)} onDone={() => { setAssigning(false); load(); }} />}
+  </div>);
 }

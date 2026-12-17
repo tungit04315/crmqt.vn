@@ -17,16 +17,3 @@ export async function findCustomerDuplicate(c: Ctx, raw: unknown) {
   }
   return { duplicate: null };
 }
-
-/** Kiểm tra Lead nghi trùng (SĐT / email) trên toàn công ty; chỉ trả mã + tên. */
-export async function findLeadDuplicate(c: Ctx, raw: unknown) {
-  if (!WRITE_ROLES.includes(c.role)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền thao tác Lead.');
-  const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, s = (k: string) => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-  for (const f of ['phone', 'email'] as const) {
-    const val = s(f); if (!val || val.length > 200) continue;
-    const snap = await adminDb().collection('leads').where('organizationId', '==', c.orgId).where(f, '==', val).limit(10).get();
-    const hit = snap.docs.find(d => !d.data().deletedAt);
-    if (hit) return { duplicate: { code: (hit.data().code ?? '') as string, name: (hit.data().name ?? '') as string } };
-  }
-  return { duplicate: null };
-}
