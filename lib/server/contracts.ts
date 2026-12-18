@@ -166,7 +166,8 @@ const numberKey = (orgId: string, n: string) => `${orgId}_${createHash('sha256')
 export async function docDefaults(c: Ctx) {
   const a = actorOf(c); if (!ccan.create(a)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền tạo hợp đồng.');
   const s = (await adminDb().doc(`${COL.settings}/${c.orgId}`).get()).data(), co = await getCompany(c.orgId);
-  const partyB: Partial<PartyB> = (s?.partyB as Partial<PartyB> | undefined) ?? { companyName: co?.name ?? '', taxCode: co?.taxCode ?? '', address: co?.address ?? '', hotline: co?.phone ?? '', email: co?.email ?? '', bankAccount: co?.bankAccount ?? '', bankName: co?.bankName ?? '', bankHolder: co?.bankHolder ?? '' };
+  const partyB: Partial<PartyB> = (s?.partyB as Partial<PartyB> | undefined) ?? { companyName: co?.name ?? '', taxCode: co?.taxCode ?? '', address: co?.address ?? '', hotline: co?.phone ?? '', email: co?.email ?? '', bankAccount: co?.bankAccount ?? '', bankName: co?.bankName ?? '', bankHolder: co?.bankHolder ?? '', representativeTitle: co?.representativeTitle ?? 'Ông', representativeName: co?.representativeName ?? '', representativePosition: co?.representativePosition ?? '' };
+  for (const k of ['representativeTitle', 'representativeName', 'representativePosition'] as const) if (!partyB[k] && co?.[k]) partyB[k] = co[k]; // hồ sơ cũ thiếu người đại diện → lấy từ Cài đặt → Doanh nghiệp
   return { partyB };
 }
 const customNumberPrefix = (code: string, signDate: string, rep: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(signDate); return m ? `${m[3]}${m[2]}${m[1].slice(2)}${initialsOf(rep) || 'KH'}/${code}` : ''; };

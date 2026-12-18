@@ -11,7 +11,7 @@ const requireSalesRole = (c: Ctx) => { if (scopeOf(actorOf(c)).kind === 'none') 
 export async function getCompany(orgId: string): Promise<Company | null> {
   const d = (await adminDb().doc(`companyProfile/${orgId}`).get()).data();
   if (!d) return null;
-  return { name: d.name ?? '', taxCode: d.taxCode ?? '', address: d.address ?? '', phone: d.phone ?? '', email: d.email ?? '', website: d.website ?? '', bankName: d.bankName ?? '', bankAccount: d.bankAccount ?? '', bankHolder: d.bankHolder ?? '', footer: d.footer ?? '', logoDataUrl: d.logoDataUrl ?? '' };
+  return { name: d.name ?? '', taxCode: d.taxCode ?? '', address: d.address ?? '', phone: d.phone ?? '', email: d.email ?? '', website: d.website ?? '', bankName: d.bankName ?? '', bankAccount: d.bankAccount ?? '', bankHolder: d.bankHolder ?? '', representativeTitle: d.representativeTitle ?? 'Ông', representativeName: d.representativeName ?? '', representativePosition: d.representativePosition ?? '', footer: d.footer ?? '', logoDataUrl: d.logoDataUrl ?? '' };
 }
 export const COMPANY_ROLES = ['super_admin', 'director'];
 export async function getCompanyApi(c: Ctx) { requireSalesRole(c); return { company: await getCompany(c.orgId), can: { edit: COMPANY_ROLES.includes(c.role) } }; }
