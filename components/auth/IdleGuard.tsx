@@ -13,7 +13,7 @@ const write = (t: number) => { try { localStorage.setItem(KEY, String(t)); } cat
 /** Tự đăng xuất khi không thao tác (mặc định 30 phút, đổi bằng NEXT_PUBLIC_IDLE_MINUTES). Hoạt động ở tab nào cũng tính cho mọi tab; 60 giây cuối có hộp thoại đếm ngược 3D. */
 export default function IdleGuard() {
   const { status, logout } = useAuth(), router = useRouter(); const [st, setSt] = useState<IdleState>({ phase: 'active' });
-  const last = useRef(Date.now()), warning = useRef(false), done = useRef(false);
+  const last = useRef(0), warning = useRef(false), done = useRef(false);
   const out = useCallback(async () => { if (done.current) return; done.current = true; try { sessionStorage.setItem(FLAG, '1'); } catch { /* bỏ qua */ } try { await logout(); } finally { router.replace('/login'); } }, [logout, router]);
   const touch = useCallback(() => { const t = Date.now(); last.current = t; write(t); setSt({ phase: 'active' }); warning.current = false; }, []);
 
