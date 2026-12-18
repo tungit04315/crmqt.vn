@@ -33,7 +33,7 @@ export function Stepper({ labels, ix, onGo }: { labels: string[]; ix: number; on
 
 /** Thanh thao tác dính đáy màn hình: nút lớn, dễ bấm trên điện thoại. */
 export function ActionBar({ ix, total, onBack, backLabel, onNext, nextLabel, busy, final }: { ix: number; total: number; onBack: () => void; backLabel: string; onNext: () => void; nextLabel: string; busy?: boolean; final?: boolean }) {
-  return (<div className="sticky bottom-0 z-10 -mx-3 mt-2 border-t border-slate-200 bg-white/90 px-3 py-3 backdrop-blur sm:-mx-4 sm:px-4">
+  return (<div className="sticky bottom-0 z-10 -mx-3 -mb-3 mt-auto border-t border-slate-200 bg-white/90 px-3 py-3 backdrop-blur sm:-mx-4 sm:-mb-4 sm:px-4">
     <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
       <button type="button" onClick={onBack} className="inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"><ChevronLeft size={16} />{backLabel}</button>
       <span className={`${total > 1 ? 'hidden sm:block' : 'hidden'} text-xs text-slate-500`}>Bước <b className="text-slate-800">{ix + 1}</b> / {total}</span>

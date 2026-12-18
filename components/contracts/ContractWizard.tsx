@@ -14,7 +14,7 @@ import { calcTickAmounts, formatVnd, TICK_DEFAULTS } from '@/lib/contract-doc/ti
 import { soTienBangChu } from '@/lib/contract-doc/words';
 import type { ContractDocData, ContractKind } from '@/lib/contract-doc/types';
 import CustomerPicker from '@/components/opportunities/CustomerPicker';
-import { Alert, area, fmtNum, inp, L, newRequestId } from '@/components/ui/form';
+import { area, fmtNum, inp, L, newRequestId } from '@/components/ui/form';
 import { ActionBar, Group, PaymentEditor, SideSummary, Stepper, Tile } from './WizardKit';
 import type { Contact } from '@/types/lead';
 import type { ContractDetail } from '@/types/contract';
@@ -116,9 +116,10 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
     const r = parseDocContract(kind, toPayload(kind, f)); if (r.ok) return null;
     const at = r.step ? steps.indexOf(r.step) : 0; return at <= upTo ? r.error : null;
   }
-  function next() { const e = problem(stepIx); if (e) { setErr(e); return; } setErr(null); setStepIx(i => i + 1); }
+  const warn = (m: string) => { setErr(m); notify.warning(m, 'Vui lòng kiểm tra lại', 3000); };
+  function next() { const e = problem(stepIx); if (e) { warn(e); return; } setErr(null); setStepIx(i => i + 1); }
   async function save() {
-    if (busy || !f || !kind) return; const e = problem(steps.length); if (e) { setErr(e); return; } setBusy(true); setErr(null);
+    if (busy || !f || !kind) return; const e = problem(steps.length); if (e) { warn(e); return; } setBusy(true); setErr(null);
     try {
       const payload = toPayload(kind, f), doc = (({ kind: _k, ...rest }) => rest)(payload);
       if (mode === 'edit') { await api(`/api/contracts/${id}`, { method: 'PATCH', json: { doc: { ...doc, kind }, version } }); notify.success('Đã cập nhật hợp đồng.'); router.push(`/contracts/${id}`); }
@@ -143,10 +144,10 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
       {who === 'B' && <>{t('bankAccount', kind === 'tick' ? 'Số tài khoản *' : 'Số tài khoản', false, 50)}{t('bankName', kind === 'tick' ? 'Ngân hàng *' : 'Ngân hàng', false, 100)}{t('bankHolder', kind === 'tick' ? 'Chủ tài khoản *' : 'Chủ tài khoản', false, 100)}</>}</Group>); };
   const total = amounts?.total ?? 0;
 
-  return (<div className="space-y-4"><div><h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{mode === 'edit' ? 'Chỉnh sửa' : 'Tạo'} {KIND_LABEL[kind].toLowerCase()}</h1>
+  return (<div className="flex min-h-[calc(100dvh-5.5rem)] flex-col space-y-4"><div><h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{mode === 'edit' ? 'Chỉnh sửa' : 'Tạo'} {KIND_LABEL[kind].toLowerCase()}</h1>
     {quoteCode && <p className="text-sm text-slate-500">Tạo từ báo giá <b>{quoteCode}</b> — khách hàng được khóa theo báo giá.</p>}</div>
     <Stepper labels={[...steps.map(x => STEP_LABEL[x]), 'Xem lại & lưu']} ix={stepIx} onGo={i => { setErr(null); setStepIx(i); }} />
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]"><div className="min-w-0 space-y-4">
+    <div className="grid flex-1 content-start items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]"><div className="min-w-0 space-y-4">
 
     {step === 'info' && <Group title="Thông tin hợp đồng">
       <L t="Khách hàng *" hint={locked ? 'Hợp đồng tạo từ báo giá không đổi được khách hàng.' : 'Chọn khách hàng để điền sẵn thông tin Bên A.'}>{locked ? <div className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">Khách hàng của báo giá</div> : <CustomerPicker value={f.customerId} onChange={pickCustomer} />}</L>
@@ -193,7 +194,6 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
         {amounts && <Tile k="Thanh toán">{kind !== 'seo' && amounts.vat !== undefined ? `VAT ${formatVnd(amounts.vat)} · ` : ''}{amounts.schedule.length === 1 ? `100% · ${formatVnd(amounts.schedule[0].amount)} VNĐ` : amounts.schedule.map(r => `Đợt ${r.index} (${r.percent}%) ${formatVnd(r.amount)}`).join(' · ')}</Tile>}</dl>
       <p className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-xs text-blue-800 md:col-span-2">Sau khi lưu, hợp đồng ở trạng thái dự thảo. Bạn có thể xem PDF, gửi duyệt và gửi cho khách hàng ký ở trang chi tiết.</p></Group>}
 
-    {err && <Alert>{err}</Alert>}
     </div>
     <SideSummary rows={[['Loại hợp đồng', KIND_LABEL[kind]], ['Số hợp đồng', f.contractNumber], ['Bên A', f.partyA.companyName], ['Người đại diện Bên A', f.partyA.representativeName], ['Bên B', f.partyB.companyName]]} total={total} schedule={amounts?.schedule ?? []} /></div>
     <ActionBar ix={stepIx} total={steps.length + 1} backLabel={stepIx === 0 ? 'Hủy' : 'Quay lại'} onBack={() => (stepIx === 0 ? router.back() : (setErr(null), setStepIx(i => i - 1)))} final={last} busy={busy} onNext={last ? save : next} nextLabel={last ? (busy ? 'Đang lưu…' : mode === 'edit' ? 'Lưu thay đổi' : 'Tạo hợp đồng') : 'Tiếp tục'} />

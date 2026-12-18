@@ -13,7 +13,7 @@ import { useTilt } from './useTilt';
  */
 export type NotifyKind = 'success' | 'error' | 'warning' | 'info';
 export interface ConfirmOptions { title?: string; message: string; confirmText?: string; cancelText?: string; danger?: boolean }
-interface ToastItem { id: number; kind: NotifyKind; title: string; message: string }
+interface ToastItem { id: number; kind: NotifyKind; title: string; message: string; ms?: number }
 export interface PromptOptions { title: string; message?: string; placeholder?: string; confirmText?: string; cancelText?: string; initial?: string; required?: boolean; multiline?: boolean }
 interface Ask { id: number; opts: ConfirmOptions; prompt?: PromptOptions; resolve: (v: boolean | string | null) => void }
 interface State { toasts: ToastItem[]; asks: Ask[] }
@@ -31,14 +31,14 @@ const META: Record<NotifyKind, { title: string; ms: number; tile: string; Icon: 
   info: { title: 'Thông báo', ms: 4000, tile: 'bg-cyan-500/20 text-cyan-300', Icon: Info },
 };
 
-function push(kind: NotifyKind, message: string, title?: string) {
+function push(kind: NotifyKind, message: string, title?: string, ms?: number) {
   if (!message || state.toasts.some(t => t.kind === kind && t.message === message)) return; // không nhân bản thông báo giống hệt đang hiển thị
-  setState({ toasts: [...state.toasts, { id: ++seq, kind, message, title: title ?? META[kind].title }].slice(-4) });
+  setState({ toasts: [...state.toasts, { id: ++seq, kind, message, title: title ?? META[kind].title, ms }].slice(-4) });
 }
 export const notify = {
   success: (message: string, title?: string) => push('success', message, title),
   error: (message: string, title?: string) => push('error', message, title),
-  warning: (message: string, title?: string) => push('warning', message, title),
+  warning: (message: string, title?: string, ms?: number) => push('warning', message, title, ms), // ms: tự đóng sau ms mili-giây (mặc định theo loại)
   info: (message: string, title?: string) => push('info', message, title),
 };
 const dismiss = (id: number) => setState({ toasts: state.toasts.filter(t => t.id !== id) });
@@ -66,7 +66,7 @@ const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visib
 
 function ToastView({ t }: { t: ToastItem }) {
   const m = META[t.kind], [hold, setHold] = useState(false);
-  useEffect(() => { if (hold) return; const h = setTimeout(() => dismiss(t.id), m.ms); return () => clearTimeout(h); }, [hold, t.id, m.ms]);
+  useEffect(() => { if (hold) return; const h = setTimeout(() => dismiss(t.id), t.ms ?? m.ms); return () => clearTimeout(h); }, [hold, t.id, t.ms, m.ms]);
   return (
     <div role={t.kind === 'error' ? 'alert' : 'status'} onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
       className="spatial-glass spatial-in pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border border-white/20 p-4 text-white backdrop-blur-2xl">
