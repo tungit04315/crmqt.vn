@@ -17,7 +17,7 @@ export default function NotificationBell() {
   return (<div className="relative" ref={ref}>
     <button type="button" onClick={() => setOpen(o => !o)} aria-label={`Thông báo${unread ? `, ${unread} chưa đọc` : ''}`} aria-haspopup="dialog" aria-expanded={open} className="relative grid h-9 w-9 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100">
       <Icons.Bell size={20} />{unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-semibold leading-[18px] text-white">{unread > 99 ? '99+' : unread}</span>}</button>
-    {open && <div role="dialog" aria-label="Thông báo" className="absolute right-0 top-11 z-40 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+    {open && <div role="dialog" aria-label="Thông báo" className="fixed inset-x-2 top-[3.75rem] z-40 overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-xl">
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><b className="text-sm text-slate-900">Thông báo</b>
         <button type="button" disabled={!unread} onClick={() => void act({ action: 'read', all: true })} className="text-xs font-medium text-blue-600 disabled:text-slate-300">Đánh dấu đã đọc tất cả</button></div>
       <ul className="max-h-[420px] overflow-y-auto p-1.5">

@@ -52,7 +52,7 @@ export default function DateRangePicker({ value, onChange, nowMs, className = ''
         <span className="font-medium">{label}</span><span className="hidden text-slate-500 sm:inline">· {sameDay ? fmtDay(range.from) : `${fmtDay(range.from)} – ${fmtDay(range.to)}`}</span>
       </button>
       {open && (
-        <div role="dialog" aria-label="Chọn khoảng thời gian" className="absolute right-0 z-40 mt-2 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+        <div role="dialog" aria-label="Chọn khoảng thời gian" className="fixed inset-x-2 z-40 mt-2 max-h-[80dvh] overflow-y-auto rounded-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:max-w-[calc(100vw-2rem)] border border-slate-200 bg-white p-3 shadow-xl">
           <div className="flex flex-col gap-3 md:flex-row">
             <ul className="flex flex-wrap gap-1 md:w-40 md:flex-col md:border-r md:border-slate-100 md:pr-3">{PRESETS.map(k => (
               <li key={k}><button type="button" onClick={() => { onChange({ period: k }); setOpen(false); }}
@@ -63,11 +63,11 @@ export default function DateRangePicker({ value, onChange, nowMs, className = ''
                 <button type="button" aria-label="Tháng sau" onClick={() => setView(v => shiftMonth(v, 1))} className={`grid h-7 w-7 place-items-center rounded-md hover:bg-slate-100 ${focusRing}`}><ChevronRight size={16} /></button>
               </div>
               <div className="flex flex-col gap-3 sm:flex-row" onMouseLeave={() => setHover(null)}>{month(view)}<div className="hidden sm:block">{month(shiftMonth(view, 1))}</div></div>
-              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
                 <span className="text-xs text-slate-500">{tooLong ? 'Tối đa 3 năm' : a && b ? `${fmtDay(a)} – ${fmtDay(b)}` : a ? `Từ ${fmtDay(a)} — chọn ngày kết thúc` : 'Chọn ngày bắt đầu'}</span>
                 <span className="flex gap-2">
-                  <button type="button" onClick={() => { setA(null); setB(null); }} className={`h-8 rounded-lg px-3 text-xs text-slate-600 hover:bg-slate-100 ${focusRing}`}>Xóa chọn</button>
-                  <button type="button" disabled={!(a && b) || tooLong} onClick={apply} className={`h-8 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}>Áp dụng</button>
+                  <button type="button" onClick={() => { setA(null); setB(null); }} className={`h-8 shrink-0 whitespace-nowrap rounded-lg px-3 text-xs text-slate-600 hover:bg-slate-100 ${focusRing}`}>Xóa chọn</button>
+                  <button type="button" disabled={!(a && b) || tooLong} onClick={apply} className={`h-8 shrink-0 whitespace-nowrap rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}>Áp dụng</button>
                 </span>
               </div>
             </div>
