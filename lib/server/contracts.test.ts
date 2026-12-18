@@ -162,7 +162,7 @@ describe('vòng đời', () => {
   });
   it('kiểm tra xung đột version khi chuyển trạng thái', async () => { const id = await mk(salesA); await fails(tr(salesA, id, 'submit', { version: 99 }), 409, 'conflict'); await tr(salesA, id, 'submit', { version: 1 }); });
   it('hợp đồng hiệu lực sắp hết hạn / hết hạn được tính từ ngày kết thúc', async () => {
-    const soon = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10), past = '2020-01-01';
+    const soon = new Date(Date.now() + 7 * 3_600_000 + 5 * 86_400_000).toISOString().slice(0, 10), past = '2020-01-01';
     const a = await toStatus(salesA, 'draft', { startDate: '2019-01-01', endDate: soon }); const b = await toStatus(salesA, 'draft', { startDate: '2019-01-01', endDate: past });
     for (const id of [a, b]) { await tr(salesA, id, 'submit'); await tr(dir, id, 'approve'); await tr(mgrA, id, 'sign', { signedDate: '2019-01-02' }); }
     const m = new Map<string, { effectiveStatus: string; daysLeft: number | null }>((await K.listContracts(dir)).items.map(i => [i.id, i])); assert.deepEqual([m.get(a)!.effectiveStatus, m.get(b)!.effectiveStatus, m.get(a)!.daysLeft], ['expiring', 'expired', 5]);
