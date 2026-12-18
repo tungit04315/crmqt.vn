@@ -30,7 +30,7 @@ export default function GlobalSearch() {
   }
   let n = -1;
   const showPanel = open && q.trim().length >= MIN_QUERY;
-  return (<div className="relative max-w-xl flex-1" ref={box}>
+  return (<div className="relative min-w-0 max-w-xl flex-1" ref={box}>
     <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
     <input value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={key} role="combobox" aria-expanded={showPanel} aria-controls="global-search-list" aria-label="Tìm kiếm" placeholder="Tìm kiếm khách hàng, hợp đồng, công việc..." maxLength={80}
       className="h-9 w-full rounded-lg bg-slate-100 pl-9 pr-9 text-sm outline-none focus:ring-2 focus:ring-blue-200" />

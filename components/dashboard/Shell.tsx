@@ -161,19 +161,19 @@ export function Header({ onToggle }: { onToggle: () => void }) {
     catch { setLogoutErr('Không đăng xuất được. Vui lòng kiểm tra kết nối và thử lại.'); setLoggingOut(false); }
   }
   return (<>
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4">
-      <button onClick={onToggle} aria-label="Toggle sidebar"><Icons.Menu size={20} /></button>
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-slate-200 bg-white px-3 sm:gap-3 sm:px-4">
+      <button onClick={onToggle} aria-label="Mở menu" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg hover:bg-slate-100"><Icons.Menu size={22} /></button>
       <GlobalSearch />
-      <div className="ml-auto flex items-center gap-4 text-slate-600">
+      <div className="ml-auto flex shrink-0 items-center gap-1 text-slate-600 sm:gap-4">
         <NotificationBell />
-        <Link href="/notifications" aria-label="Lịch" title="Lịch" className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100"><Icons.Calendar size={20} /></Link><Icons.MessageSquare size={20} />
+        <Link href="/notifications" aria-label="Lịch" title="Lịch" className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100"><Icons.Calendar size={20} /></Link><Icons.MessageSquare size={20} className="hidden sm:block" />
         <div className="relative" ref={menuRef}>
-          <button onClick={() => setMenuOpen(!menuOpen)} aria-haspopup="menu" aria-expanded={menuOpen} className="flex items-center gap-2">
+          <button onClick={() => setMenuOpen(!menuOpen)} aria-haspopup="menu" aria-expanded={menuOpen} className="flex items-center gap-1 sm:gap-2">
             <Avatar name={name} url={profile?.avatarUrl} />
             <span className="hidden text-left leading-tight md:block"><span className="block max-w-[180px] truncate text-[13px] font-semibold text-slate-900">{name}</span>
               <span className="text-[11px] text-slate-500">{profile ? ROLE_LABEL[profile.role] : ''}</span></span>
             <Icons.ChevronDown size={16} /></button>
-          {menuOpen && <div role="menu" className="absolute right-0 top-11 w-56 rounded-lg border bg-white py-1 text-sm shadow-lg">
+          {menuOpen && <div role="menu" className="absolute right-0 top-11 z-30 w-56 max-w-[calc(100vw-1.5rem)] rounded-lg border bg-white py-1 text-sm shadow-lg">
             <div className="border-b px-3 py-2"><div className="truncate text-xs font-medium text-slate-700">{name}</div>
               {profile?.email && <div className="truncate text-xs text-slate-500">{profile.email}</div>}
               {profile && <div className="truncate text-xs text-slate-500">{ROLE_LABEL[profile.role]}{profile.position ? ` · ${profile.position}` : ''}</div>}</div>

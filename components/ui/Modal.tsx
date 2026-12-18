@@ -28,9 +28,9 @@ export function Modal({ title, onClose, children, wide, hideScroll }: { title: s
     return () => { document.removeEventListener('keydown', key); document.body.style.overflow = keep; prev?.focus?.(); };
   }, []);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={tid}>
-      <div ref={panel} tabIndex={-1} className={`spatial-in modal-scroll max-h-[92vh] w-full rounded-3xl ${hideScroll ? 'modal-noscroll overflow-y-hidden' : 'overflow-y-auto'} border border-slate-200/70 bg-white shadow-2xl shadow-slate-900/20 outline-none ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-4 backdrop-blur"><h2 id={tid} className="text-lg font-bold text-slate-900">{title}</h2><button onClick={onClose} aria-label="Đóng" className="rounded-full p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"><X size={18} /></button></div><div className="p-6">{children}</div>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-2 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby={tid}>
+      <div ref={panel} tabIndex={-1} className={`spatial-in modal-scroll max-h-[94vh] max-h-[94dvh] w-full rounded-3xl ${hideScroll ? 'modal-noscroll overflow-y-hidden' : 'overflow-y-auto'} border border-slate-200/70 bg-white shadow-2xl shadow-slate-900/20 outline-none ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4"><h2 id={tid} className="min-w-0 truncate pr-2 text-base font-bold text-slate-900 sm:text-lg">{title}</h2><button onClick={onClose} aria-label="Đóng" className="shrink-0 rounded-full p-2.5 sm:p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"><X size={18} /></button></div><div className="p-4 sm:p-6">{children}</div>
       </div>
     </div>
   );

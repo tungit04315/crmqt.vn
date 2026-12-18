@@ -12,7 +12,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (<AuthGuard><div className="min-h-screen bg-[#f1f5fb]">
     <Sidebar collapsed={collapsed} open={open} onClose={() => setOpen(false)} />
-    <div className={`transition-all ${collapsed ? 'lg:pl-[72px]' : 'lg:pl-[216px]'}`}>
+    <div className={`min-w-0 transition-all ${collapsed ? 'lg:pl-[72px]' : 'lg:pl-[216px]'}`}>
       <Header onToggle={() => (window.innerWidth < 1024 ? setOpen(o => !o) : setCollapsed(c => !c))} />
-      <main className="p-4">{children}</main></div></div></AuthGuard>);
+      <main className="min-w-0 p-3 sm:p-4">{children}</main></div></div></AuthGuard>);
 }
