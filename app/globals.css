@@ -171,4 +171,7 @@ body { overflow-wrap: break-word; }
   input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { font-size: 16px !important; }
   main table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   img, video, canvas { max-width: 100%; height: auto; }
+  /* iPhone: ô chọn ngày/giờ có độ rộng tối thiểu riêng làm tràn khung → ép về 100% */
+  input[type='date'], input[type='datetime-local'], input[type='time'], input[type='month'], input[type='week'] { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; -webkit-appearance: none; appearance: none; text-align: left; }
+  input[type='date']::-webkit-date-and-time-value, input[type='datetime-local']::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
 }

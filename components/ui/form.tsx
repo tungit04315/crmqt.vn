@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Loader2, type LucideIcon } from 'lucide-react';
 
 /** Thành phần biểu mẫu dùng chung (trước đây được định nghĩa lặp ở từng component) */
-export const inp = 'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
+export const inp = 'h-10 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 export const area = 'min-h-[80px] w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 export const newRequestId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-0000`);
 /** Chuỗi số → hiển thị có dấu phân cách nghìn */

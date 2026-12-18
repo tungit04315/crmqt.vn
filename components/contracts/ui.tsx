@@ -12,6 +12,6 @@ export const HIST_META: Record<string, [string, string]> = {
   renewed: ['Gia hạn', '#0ea5e9'], adjusted: ['Điều chỉnh', '#8b5cf6'], liquidated: ['Thanh lý', '#475569'], version_added: ['Thêm phiên bản', '#64748b'], appendix_added: ['Thêm phụ lục', '#8b5cf6'],
   record_added: ['Thêm hồ sơ nghiệm thu / bàn giao', '#14b8a6'], request_created: ['Tạo yêu cầu', '#f59e0b'], request_rejected: ['Từ chối yêu cầu', '#ef4444'], request_cancelled: ['Hủy yêu cầu', '#94a3b8'],
 };
-export const btn = 'inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-sm font-medium disabled:opacity-60';
+export const btn = 'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-sm font-medium disabled:opacity-60';
 export const th = 'p-2 font-medium';
 export const Empty = ({ children }: { children: React.ReactNode }) => <p className="p-6 text-center text-sm text-slate-500">{children}</p>;
