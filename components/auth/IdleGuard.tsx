@@ -30,7 +30,7 @@ export default function IdleGuard() {
   if (status !== 'authenticated' || st.phase !== 'warn') return null;
   const s = st.remaining, p = Math.max(0, Math.min(1, s / WARN_SECONDS)), R = 54, C = 2 * Math.PI * R;
   return (<div role="alertdialog" aria-modal="true" aria-labelledby="idle-t" className="fixed inset-0 z-[100] grid place-items-center bg-slate-900/45 p-4 backdrop-blur-sm">
-    <div className="idle-card w-full max-w-sm rounded-2xl bg-white p-7 text-center shadow-2xl">
+    <div className="idle-card w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-7">
       <div className="mx-auto mb-1 flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700"><ShieldAlert size={14} />Phiên sắp hết hạn</div>
       <div className="idle-stage relative mx-auto my-4 h-36 w-36">
         <svg viewBox="0 0 128 128" className="absolute inset-0 -rotate-90" aria-hidden="true"><circle cx="64" cy="64" r={R} fill="none" stroke="#e2e8f0" strokeWidth="8" />
@@ -38,6 +38,7 @@ export default function IdleGuard() {
         <div className="absolute inset-0 grid place-items-center"><div className="idle-plate"><span key={s} className={`idle-flip block text-5xl font-extrabold tabular-nums ${s <= 10 ? 'text-red-500' : 'text-[#0b1f4d]'}`}>{s}</span></div></div></div>
       <h2 id="idle-t" className="text-lg font-bold text-slate-900">Bạn vẫn đang ở đây chứ?</h2>
       <p className="mt-1 text-sm text-slate-600">Do không thao tác trong một thời gian, hệ thống sẽ tự đăng xuất sau <b>{s} giây</b> để bảo vệ dữ liệu.</p>
-      <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse"><button type="button" autoFocus onClick={touch} className="h-11 flex-1 rounded-md bg-blue-600 text-sm font-medium text-white hover:bg-blue-700">Tiếp tục làm việc</button>
-        <button type="button" onClick={out} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-md border border-slate-200 text-sm text-slate-700 hover:bg-slate-50"><LogOut size={15} />Đăng xuất ngay</button></div></div></div>);
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse">
+        <button type="button" autoFocus onClick={touch} className="inline-flex min-h-[52px] w-full items-center justify-center rounded-xl bg-blue-600 px-4 text-base font-semibold text-white shadow-lg shadow-blue-600/30 transition active:scale-[0.98] active:bg-blue-700 hover:bg-blue-700 sm:flex-1">Tiếp tục làm việc</button>
+        <button type="button" onClick={out} className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-slate-600 transition active:scale-[0.98] active:bg-slate-100 hover:bg-slate-50 sm:flex-1"><LogOut size={17} />Đăng xuất ngay</button></div></div></div>);
 }
