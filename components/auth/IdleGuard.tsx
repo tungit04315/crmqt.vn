@@ -14,7 +14,8 @@ const write = (t: number) => { try { localStorage.setItem(KEY, String(t)); } cat
 export default function IdleGuard() {
   const { status, logout } = useAuth(), router = useRouter(); const [st, setSt] = useState<IdleState>({ phase: 'active' });
   const last = useRef(0), warning = useRef(false), done = useRef(false);
-  const out = useCallback(async () => { if (done.current) return; done.current = true; try { sessionStorage.setItem(FLAG, '1'); } catch { /* bỏ qua */ } try { await logout(); } finally { router.replace('/login'); } }, [logout, router]);
+  const lo = useRef(logout), rt = useRef(router); useEffect(() => { lo.current = logout; rt.current = router; });
+  const out = useCallback(async () => { if (done.current) return; done.current = true; try { sessionStorage.setItem(FLAG, '1'); } catch { /* bỏ qua */ } try { await lo.current(); } finally { rt.current.replace('/login'); } }, []);
   const touch = useCallback(() => { const t = Date.now(); last.current = t; write(t); setSt({ phase: 'active' }); warning.current = false; }, []);
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export default function IdleGuard() {
         <div className="absolute inset-0 grid place-items-center"><div className="idle-plate"><span key={s} className={`idle-flip block text-5xl font-extrabold tabular-nums ${s <= 10 ? 'text-red-500' : 'text-[#0b1f4d]'}`}>{s}</span></div></div></div>
       <h2 id="idle-t" className="text-lg font-bold text-slate-900">Bạn vẫn đang ở đây chứ?</h2>
       <p className="mt-1 text-sm text-slate-600">Do không thao tác trong một thời gian, hệ thống sẽ tự đăng xuất sau <b>{s} giây</b> để bảo vệ dữ liệu.</p>
+      <p className="mt-1 text-[11px] text-slate-400">Thời gian chờ đang áp dụng: {MINUTES} phút</p>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse">
         <button type="button" autoFocus onClick={touch} className="inline-flex min-h-[52px] w-full items-center justify-center rounded-xl bg-blue-600 px-4 text-base font-semibold text-white shadow-lg shadow-blue-600/30 transition active:scale-[0.98] active:bg-blue-700 hover:bg-blue-700 sm:flex-1">Tiếp tục làm việc</button>
         <button type="button" onClick={out} className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-[15px] font-medium text-slate-600 transition active:scale-[0.98] active:bg-slate-100 hover:bg-slate-50 sm:flex-1"><LogOut size={17} />Đăng xuất ngay</button></div></div></div>);

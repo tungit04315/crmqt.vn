@@ -165,6 +165,8 @@ body {
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { overflow-wrap: break-word; }
 @media (max-width: 1023px) { html, body { overflow-x: clip; } }
+/* Mọi lưới: ô con được phép co nhỏ hơn nội dung (mặc định min-width:auto làm cột tràn ra khỏi màn hình) */
+@layer base { .grid { grid-template-columns: minmax(0, 1fr); } .grid > * { min-width: 0; } } /* trong layer base để lớp tiện ích (grid-cols-*, min-w-*) vẫn ghi đè được */
 @media (max-width: 767px) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { font-size: 16px !important; }
   main table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
