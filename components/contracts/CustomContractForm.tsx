@@ -13,7 +13,8 @@ import { soTienBangChu } from '@/lib/contract-doc/words';
 import { initialsOf, suggestContractNumber } from '@/lib/contract-doc/model';
 import { parseCustomContract, type ContractTemplate, type CustomDoc, type StoredTemplate, type TplField } from '@/lib/contract-template/core';
 import CustomerPicker from '@/components/opportunities/CustomerPicker';
-import { Alert, area, fmtNum, Group, inp, L, newRequestId } from '@/components/ui/form';
+import { Alert, area, fmtNum, inp, L, newRequestId } from '@/components/ui/form';
+import { ActionBar, Group, PaymentEditor, SideSummary } from './WizardKit';
 import type { Contact } from '@/types/lead';
 import type { ContractDetail } from '@/types/contract';
 import { btn, errMsg } from './ui';
@@ -124,8 +125,9 @@ export default function CustomContractForm({ mode, templateId, quotationId }: { 
       {t('representativeName', 'Người đại diện *', false, 100)}{t('representativePosition', 'Chức vụ *', false, 100)}{t(who === 'A' ? 'phone' : 'hotline', who === 'A' ? 'Số điện thoại *' : 'Số điện thoại', false, 30)}{t('email', 'Email', false, 200)}
       {who === 'B' && <>{t('bankAccount', 'Số tài khoản', false, 50)}{t('bankName', 'Ngân hàng', false, 100)}{t('bankHolder', 'Chủ tài khoản', false, 100)}</>}</Group>); };
 
-  return (<div className="space-y-4"><div><h1 className="text-2xl font-bold text-slate-900">{mode === 'edit' ? 'Chỉnh sửa' : 'Tạo'} {tpl.name.toLowerCase()}</h1>
+  return (<div className="space-y-4"><div><h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{mode === 'edit' ? 'Chỉnh sửa' : 'Tạo'} {tpl.name.toLowerCase()}</h1>
     {quoteCode && <p className="text-sm text-slate-500">Tạo từ báo giá <b>{quoteCode}</b> — khách hàng được khóa theo báo giá.</p>}</div>
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]"><div className="min-w-0 space-y-4">
     <Group title="Thông tin hợp đồng">
       <L t="Khách hàng *" hint={locked ? 'Hợp đồng tạo từ báo giá không đổi được khách hàng.' : 'Chọn khách hàng để điền sẵn thông tin Bên A.'}>{locked ? <div className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">Khách hàng của báo giá</div> : <CustomerPicker value={f.customerId} onChange={pickCustomer} />}</L>
       <L t="Người liên hệ"><select className={inp} value={f.contactId} onChange={e => { const c = contacts.find(k => k.id === e.target.value); patch(x => ({ ...x, contactId: e.target.value, partyA: { ...x.partyA, representativeName: c?.name || x.partyA.representativeName, representativePosition: c?.position || x.partyA.representativePosition, email: x.partyA.email || c?.email || '' } })); }}><option value="">— Không chọn —</option>{contacts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></L>
@@ -135,20 +137,11 @@ export default function CustomContractForm({ mode, templateId, quotationId }: { 
         <button type="button" className={`${btn} border border-slate-200`} onClick={() => patch(x => ({ ...x, numberTouched: false, numberReset: x.numberReset + 1 }))}>Gợi ý lại</button></div></L></Group>
     {party('A')}{party('B')}
     {tpl.fields.length > 0 && <Group title="Nội dung & giá trị">{tpl.fields.map(field)}</Group>}
-    {tpl.payment.enabled && <Group title="Phương thức thanh toán">
-      <div className="md:col-span-2 space-y-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-700">Các đợt thanh toán *</span>
-        <button type="button" disabled={f.installments.length >= MAX_INSTALLMENTS} onClick={addInst} className="flex h-8 items-center gap-1 rounded-lg border border-blue-200 px-3 text-sm font-medium text-blue-700 disabled:opacity-40">+ Thêm đợt</button></div>
-        <p className="text-xs text-slate-500">Đợt cuối tự lấy phần còn lại để tổng luôn đạt 100%.</p>
-        {f.installments.map((r, i) => { const last = i === f.installments.length - 1, single = f.installments.length === 1, row = schedule[i];
-          return <div key={i} className="grid grid-cols-12 items-center gap-2 rounded-lg border border-slate-200 p-2">
-            <span className="col-span-12 text-xs font-semibold text-slate-600 md:col-span-2">{single ? 'Thanh toán 1 lần' : `Đợt ${i + 1}`}</span>
-            <div className="col-span-4 md:col-span-2"><input className={inp} type="number" inputMode="decimal" min={0} max={100} step="0.1" disabled={last} aria-label={`Tỷ lệ % đợt ${i + 1}`} value={last ? String(row?.percent ?? '') : r.percent} onChange={e => setInst(i, { percent: e.target.value })} /></div>
-            <span className="col-span-1 text-sm text-slate-500">%</span>
-            <div className="col-span-7 md:col-span-5"><input className={inp} maxLength={300} aria-label={`Thời điểm thanh toán đợt ${i + 1}`} value={r.condition} onChange={e => setInst(i, { condition: e.target.value })} /></div>
-            <span className="col-span-9 text-right text-xs text-slate-500 md:col-span-1">{row ? `${formatVnd(row.amount)} đ` : ''}</span>
-            <div className="col-span-3 flex justify-end md:col-span-1">{!single && <button type="button" onClick={() => delInst(i)} className="h-8 rounded-lg px-2 text-sm text-red-600 hover:bg-red-50">Xoá</button>}</div></div>; })}</div></Group>}
-    <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Sau khi lưu, hợp đồng ở trạng thái dự thảo. Bạn có thể xem PDF, gửi duyệt và gửi khách hàng ký ở trang chi tiết.</p>
+    {tpl.payment.enabled && <Group title="Phương thức thanh toán"><PaymentEditor title="Các đợt thanh toán *" installments={f.installments} schedule={schedule} max={MAX_INSTALLMENTS} onSet={setInst} onAdd={addInst} onDel={delInst} /></Group>}
+    <p className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-xs text-blue-800">Sau khi lưu, hợp đồng ở trạng thái dự thảo. Bạn có thể xem PDF, gửi duyệt và gửi khách hàng ký ở trang chi tiết.</p>
     {err && <Alert>{err}</Alert>}
-    <div className="flex justify-between gap-2 pt-2"><button type="button" onClick={() => router.back()} className="h-10 rounded-md border border-slate-200 px-4 text-sm">Hủy</button>
-      <button type="button" disabled={busy} onClick={save} className="h-10 rounded-md bg-blue-600 px-5 text-sm font-medium text-white disabled:opacity-70">{busy ? 'Đang lưu…' : mode === 'edit' ? 'Lưu thay đổi' : 'Tạo hợp đồng'}</button></div></div>);
+    </div>
+    <SideSummary rows={[['Mẫu hợp đồng', tpl.name], ['Số hợp đồng', f.contractNumber], ['Bên A', f.partyA.companyName], ['Bên B', f.partyB.companyName]]} total={Number(String(f.values[tpl.valueKey] ?? '').replace(/\D/g, '')) || 0} schedule={schedule} /></div>
+    <ActionBar ix={0} total={1} backLabel="Hủy" onBack={() => router.back()} final busy={busy} onNext={save} nextLabel={busy ? 'Đang lưu…' : mode === 'edit' ? 'Lưu thay đổi' : 'Tạo hợp đồng'} />
+  </div>);
 }

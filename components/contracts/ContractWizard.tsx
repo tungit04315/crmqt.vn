@@ -14,7 +14,8 @@ import { calcTickAmounts, formatVnd, TICK_DEFAULTS } from '@/lib/contract-doc/ti
 import { soTienBangChu } from '@/lib/contract-doc/words';
 import type { ContractDocData, ContractKind } from '@/lib/contract-doc/types';
 import CustomerPicker from '@/components/opportunities/CustomerPicker';
-import { Alert, area, fmtNum, Group, inp, L, newRequestId } from '@/components/ui/form';
+import { Alert, area, fmtNum, inp, L, newRequestId } from '@/components/ui/form';
+import { ActionBar, Group, PaymentEditor, SideSummary, Stepper, Tile } from './WizardKit';
 import type { Contact } from '@/types/lead';
 import type { ContractDetail } from '@/types/contract';
 import { btn, errMsg } from './ui';
@@ -128,19 +129,7 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
   if (fatal) return <div className="space-y-2"><p className="text-sm text-red-500">{fatal}</p><Link href={mode === 'edit' ? `/contracts/${id}` : '/contracts'} className="text-sm text-blue-600 underline">Quay lại</Link></div>;
   if (!f || !kind) return <p className="text-sm text-slate-500">Đang tải…</p>;
   const step = stepIx < steps.length ? steps[stepIx] : 'review', last = stepIx === steps.length;
-  const paymentUi = (
-      <div className="md:col-span-2 space-y-2"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-700">Phương thức thanh toán *</span>
-        <button type="button" disabled={f.installments.length >= MAX_INSTALLMENTS} onClick={addInst} className="flex h-8 items-center gap-1 rounded-lg border border-blue-200 px-3 text-sm font-medium text-blue-700 disabled:opacity-40" title="Thêm đợt thanh toán">+ Thêm đợt</button></div>
-        <p className="text-xs text-slate-500">{f.installments.length === 1 ? 'Thanh toán 1 lần 100% — hợp đồng chỉ ghi “Thanh toán 100%”. Bấm “+ Thêm đợt” để chia nhiều đợt.' : 'Đợt cuối tự lấy phần còn lại để tổng luôn đạt 100%.'}</p>
-        {f.installments.map((r, i) => { const last = i === f.installments.length - 1, single = f.installments.length === 1, row = amounts && 'schedule' in amounts ? amounts.schedule[i] : null;
-          return <div key={i} className="grid grid-cols-12 items-center gap-2 rounded-lg border border-slate-200 p-2">
-            <span className="col-span-12 text-xs font-semibold text-slate-600 md:col-span-2">{single ? 'Thanh toán 1 lần' : `Đợt ${i + 1}`}</span>
-            <div className="col-span-4 md:col-span-2"><input className={inp} type="number" inputMode="decimal" min={0} max={100} step="0.1" aria-label={`Tỷ lệ % đợt ${i + 1}`} disabled={last} value={last ? String(row?.percent ?? '') : r.percent} onChange={e => setInst(i, { percent: e.target.value })} /></div>
-            <span className="col-span-1 text-sm text-slate-500">%</span>
-            <div className="col-span-7 md:col-span-5"><input className={inp} maxLength={300} aria-label={`Thời điểm thanh toán đợt ${i + 1}`} value={r.condition} onChange={e => setInst(i, { condition: e.target.value })} /></div>
-            <span className="col-span-9 text-right text-xs text-slate-500 md:col-span-1">{row ? `${formatVnd(row.amount)} đ` : ''}</span>
-            <div className="col-span-3 flex justify-end md:col-span-1">{!single && <button type="button" onClick={() => delInst(i)} className="h-8 rounded-lg px-2 text-sm text-red-600 hover:bg-red-50" aria-label={`Xoá đợt ${i + 1}`}>Xoá</button>}</div></div>; })}</div>
-  );
+  const paymentUi = <PaymentEditor title="Phương thức thanh toán *" installments={f.installments} schedule={amounts?.schedule ?? []} max={MAX_INSTALLMENTS} onSet={setInst} onAdd={addInst} onDel={delInst} />;
   const num = (k: string, props: { min?: number; max?: number; step?: string } = {}) => <input className={inp} type="number" inputMode="decimal" {...props} value={f.content[k] ?? ''} onChange={e => setC(k, e.target.value)} />;
   const money = (k: string) => <input className={inp} inputMode="numeric" value={fmtNum(f.content[k] ?? '')} onChange={e => setC(k, e.target.value.replace(/\D/g, ''))} />;
   const txt = (k: string, max = 500) => <input className={inp} maxLength={max} value={f.content[k] ?? ''} onChange={e => setC(k, e.target.value)} />;
@@ -154,9 +143,10 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
       {who === 'B' && <>{t('bankAccount', kind === 'tick' ? 'Số tài khoản *' : 'Số tài khoản', false, 50)}{t('bankName', kind === 'tick' ? 'Ngân hàng *' : 'Ngân hàng', false, 100)}{t('bankHolder', kind === 'tick' ? 'Chủ tài khoản *' : 'Chủ tài khoản', false, 100)}</>}</Group>); };
   const total = amounts?.total ?? 0;
 
-  return (<div className="space-y-4"><div><h1 className="text-2xl font-bold text-slate-900">{mode === 'edit' ? 'Chỉnh sửa' : 'Tạo'} {KIND_LABEL[kind].toLowerCase()}</h1>
+  return (<div className="space-y-4"><div><h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{mode === 'edit' ? 'Chỉnh sửa' : 'Tạo'} {KIND_LABEL[kind].toLowerCase()}</h1>
     {quoteCode && <p className="text-sm text-slate-500">Tạo từ báo giá <b>{quoteCode}</b> — khách hàng được khóa theo báo giá.</p>}</div>
-    <ol className="flex flex-wrap gap-2 text-xs">{[...steps, 'review' as const].map((s, i) => <li key={s}><button type="button" disabled={i > stepIx} onClick={() => { setErr(null); setStepIx(i); }} className={`rounded-full px-3 py-1 ${i === stepIx ? 'bg-blue-600 text-white' : i < stepIx ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-400'}`}>{i + 1}. {s === 'review' ? 'Xem lại & lưu' : STEP_LABEL[s]}</button></li>)}</ol>
+    <Stepper labels={[...steps.map(x => STEP_LABEL[x]), 'Xem lại & lưu']} ix={stepIx} onGo={i => { setErr(null); setStepIx(i); }} />
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]"><div className="min-w-0 space-y-4">
 
     {step === 'info' && <Group title="Thông tin hợp đồng">
       <L t="Khách hàng *" hint={locked ? 'Hợp đồng tạo từ báo giá không đổi được khách hàng.' : 'Chọn khách hàng để điền sẵn thông tin Bên A.'}>{locked ? <div className="flex h-10 items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">Khách hàng của báo giá</div> : <CustomerPicker value={f.customerId} onChange={pickCustomer} />}</L>
@@ -191,20 +181,21 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
       <L t="Thỏa thuận bổ sung" wide><textarea className={area} maxLength={2000} value={f.content.additionalAgreement} onChange={e => setC('additionalAgreement', e.target.value)} /></L></Group>}
 
     {step === 'features' && <Group title="Danh mục tính năng website">
-      <div className="space-y-3 md:col-span-2">{f.features.map((x, i) => (<div key={x.id} className="rounded-lg border border-slate-100 p-3"><label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={x.included} onChange={e => patch(s => ({ ...s, features: s.features.map((y, j) => (j === i ? { ...y, included: e.target.checked } : y)) }))} />{x.custom ? <input className={`${inp} h-8`} value={x.name} placeholder="Tên tính năng" onChange={e => patch(s => ({ ...s, features: s.features.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)) }))} /> : x.name}
+      <div className="space-y-3 md:col-span-2">{f.features.map((x, i) => (<div key={x.id} className={`rounded-xl border p-3 transition-colors ${x.included ? 'border-blue-200 bg-blue-50/40' : 'border-slate-200 bg-white'}`}><label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={x.included} onChange={e => patch(s => ({ ...s, features: s.features.map((y, j) => (j === i ? { ...y, included: e.target.checked } : y)) }))} />{x.custom ? <input className={`${inp} h-8`} value={x.name} placeholder="Tên tính năng" onChange={e => patch(s => ({ ...s, features: s.features.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)) }))} /> : x.name}
         {x.custom && <button type="button" className="text-xs text-red-500" onClick={() => patch(s => ({ ...s, features: s.features.filter((_, j) => j !== i) }))}>Xóa</button>}</label>
         {x.included && <textarea className={`${area} mt-2 min-h-[56px]`} maxLength={1000} value={x.description} onChange={e => patch(s => ({ ...s, features: s.features.map((y, j) => (j === i ? { ...y, description: e.target.value } : y)) }))} />}</div>))}
-        <button type="button" className={`${btn} border border-slate-200`} onClick={() => patch(s => ({ ...s, features: [...s.features, { id: `c-${Date.now()}`, name: '', description: '', included: true, custom: true }] }))}>+ Thêm tính năng tuỳ chỉnh</button></div></Group>}
+        <button type="button" className={`${btn} w-fit border border-dashed border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100`} onClick={() => patch(s => ({ ...s, features: [...s.features, { id: `c-${Date.now()}`, name: '', description: '', included: true, custom: true }] }))}>+ Thêm tính năng tuỳ chỉnh</button></div></Group>}
 
     {last && <Group title="Xem lại">
-      <dl className="grid gap-2 text-sm md:col-span-2 md:grid-cols-2"><div><dt className="text-xs text-slate-500">Loại hợp đồng</dt><dd>{KIND_LABEL[kind]}</dd></div><div><dt className="text-xs text-slate-500">Số hợp đồng</dt><dd>{f.contractNumber}</dd></div>
-        <div><dt className="text-xs text-slate-500">Bên A</dt><dd>{f.partyA.companyName} — {f.partyA.representativeName}</dd></div><div><dt className="text-xs text-slate-500">Bên B</dt><dd>{f.partyB.companyName} — {f.partyB.representativeName}</dd></div>
-        <div><dt className="text-xs text-slate-500">Tổng giá trị</dt><dd className="font-semibold">{formatVnd(total)} VNĐ</dd></div>
-        {amounts && <div><dt className="text-xs text-slate-500">Thanh toán</dt><dd>{kind !== 'seo' && amounts.vat !== undefined ? `VAT ${formatVnd(amounts.vat)} · ` : ''}{amounts.schedule.length === 1 ? `100% · ${formatVnd(amounts.schedule[0].amount)} VNĐ` : amounts.schedule.map(r => `Đợt ${r.index} (${r.percent}%) ${formatVnd(r.amount)}`).join(' · ')}</dd></div>}</dl>
-      <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500 md:col-span-2">Sau khi lưu, hợp đồng ở trạng thái dự thảo. Bạn có thể xem PDF, gửi duyệt và gửi cho khách hàng ký ở trang chi tiết.</p></Group>}
+      <dl className="grid gap-3 md:col-span-2 md:grid-cols-2"><Tile k="Loại hợp đồng">{KIND_LABEL[kind]}</Tile><Tile k="Số hợp đồng">{f.contractNumber}</Tile>
+        <Tile k="Bên A (khách hàng)">{f.partyA.companyName} — {f.partyA.representativeName}</Tile><Tile k="Bên B (công ty)">{f.partyB.companyName} — {f.partyB.representativeName}</Tile>
+        <Tile k="Tổng giá trị"><span className="text-base font-bold text-blue-700">{formatVnd(total)} VNĐ</span></Tile>
+        {amounts && <Tile k="Thanh toán">{kind !== 'seo' && amounts.vat !== undefined ? `VAT ${formatVnd(amounts.vat)} · ` : ''}{amounts.schedule.length === 1 ? `100% · ${formatVnd(amounts.schedule[0].amount)} VNĐ` : amounts.schedule.map(r => `Đợt ${r.index} (${r.percent}%) ${formatVnd(r.amount)}`).join(' · ')}</Tile>}</dl>
+      <p className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-xs text-blue-800 md:col-span-2">Sau khi lưu, hợp đồng ở trạng thái dự thảo. Bạn có thể xem PDF, gửi duyệt và gửi cho khách hàng ký ở trang chi tiết.</p></Group>}
 
     {err && <Alert>{err}</Alert>}
-    <div className="flex justify-between gap-2 pt-2"><button type="button" onClick={() => (stepIx === 0 ? router.back() : (setErr(null), setStepIx(i => i - 1)))} className="h-10 rounded-md border border-slate-200 px-4 text-sm">{stepIx === 0 ? 'Hủy' : 'Quay lại'}</button>
-      {last ? <button type="button" disabled={busy} onClick={save} className="h-10 rounded-md bg-blue-600 px-5 text-sm font-medium text-white disabled:opacity-70">{busy ? 'Đang lưu…' : mode === 'edit' ? 'Lưu thay đổi' : 'Tạo hợp đồng'}</button>
-        : <button type="button" onClick={next} className="h-10 rounded-md bg-blue-600 px-5 text-sm font-medium text-white">Tiếp tục</button>}</div></div>);
+    </div>
+    <SideSummary rows={[['Loại hợp đồng', KIND_LABEL[kind]], ['Số hợp đồng', f.contractNumber], ['Bên A', f.partyA.companyName], ['Người đại diện Bên A', f.partyA.representativeName], ['Bên B', f.partyB.companyName]]} total={total} schedule={amounts?.schedule ?? []} /></div>
+    <ActionBar ix={stepIx} total={steps.length + 1} backLabel={stepIx === 0 ? 'Hủy' : 'Quay lại'} onBack={() => (stepIx === 0 ? router.back() : (setErr(null), setStepIx(i => i - 1)))} final={last} busy={busy} onNext={last ? save : next} nextLabel={last ? (busy ? 'Đang lưu…' : mode === 'edit' ? 'Lưu thay đổi' : 'Tạo hợp đồng') : 'Tiếp tục'} />
+  </div>);
 }
