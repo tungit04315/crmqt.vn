@@ -151,3 +151,12 @@ body {
 .lg3-card { transform: perspective(1200px) rotateX(var(--cx, 0deg)) rotateY(var(--cy, 0deg)); transition: transform .3s ease-out, box-shadow .3s ease-out; box-shadow: 0 var(--sy, 10px) 40px rgba(30, 64, 175, .1), calc(var(--sx, 0px)) calc(var(--sy, 10px) + 6px) 60px rgba(30, 64, 175, .07); animation: lg3-card-in .9s cubic-bezier(.2, .8, .2, 1) both; will-change: transform; }
 @keyframes lg3-card-in { from { opacity: 0; transform: perspective(1200px) translateY(28px) rotateX(10deg) scale(.97); } to { opacity: 1; transform: perspective(1200px) none; } }
 @media (prefers-reduced-motion: reduce) { .lg3-logo > svg { animation: none; filter: none; } .lg3-card { animation: none; transform: none; transition: none; } }
+
+/* Hộp thoại đếm ngược tự đăng xuất: thẻ nổi 3D + số lật */
+.idle-card { animation: idle-in .5s cubic-bezier(.2, .8, .2, 1) both; transform-origin: center bottom; }
+.idle-stage { perspective: 500px; }
+.idle-plate { perspective: 400px; }
+.idle-flip { animation: idle-flip .45s cubic-bezier(.2, .8, .2, 1) both; transform-origin: center; backface-visibility: hidden; }
+@keyframes idle-in { from { opacity: 0; transform: perspective(900px) translateY(24px) rotateX(14deg) scale(.96); } to { opacity: 1; transform: perspective(900px) none; } }
+@keyframes idle-flip { from { opacity: 0; transform: rotateX(-90deg) translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .idle-card, .idle-flip { animation: none; } }

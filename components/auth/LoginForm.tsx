@@ -21,6 +21,8 @@ export default function LoginForm() {
 
   useEffect(() => { if (status === 'authenticated') router.replace(normalizePrefs(profile?.preferences).landing); }, [status, profile, router]); // màn hình mở đầu theo Tùy chọn của tôi
   const shownError = error ?? authError;
+  const [idleOut, setIdleOut] = useState(false);
+  useEffect(() => { try { if (sessionStorage.getItem('crm:idleLogout')) { sessionStorage.removeItem('crm:idleLogout'); setTimeout(() => setIdleOut(true), 0); } } catch { /* bỏ qua */ } }, []);
   const disabled = busy !== null || status === 'loading';
 
   async function submit(e: React.FormEvent) {
@@ -45,6 +47,7 @@ export default function LoginForm() {
       <h2 className="mt-8 text-center text-2xl font-semibold text-[#0b1f4d]">Đăng nhập hệ thống</h2>
       <p className="mt-2 text-center text-sm text-slate-500">Vui lòng nhập tài khoản và mật khẩu để tiếp tục.</p>
       <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
+        {idleOut && !shownError && <div role="status" className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-700"><AlertCircle size={16} className="mt-0.5 shrink-0" />Bạn đã được đăng xuất do không thao tác trong một thời gian. Vui lòng đăng nhập lại.</div>}
         {shownError && <div role="alert" className="flex items-start gap-2 rounded-md bg-red-50 p-3 text-sm text-red-600"><AlertCircle size={16} className="mt-0.5 shrink-0" />{shownError}</div>}
         <div className="relative"><User size={18} className="absolute left-4 top-3.5 text-slate-500" />
           <input className={input} type="email" autoComplete="username" placeholder="Tài khoản" value={email}

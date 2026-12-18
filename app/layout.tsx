@@ -3,6 +3,7 @@ import './globals.css';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { NotifyHost } from '@/components/ui/notify';
 import ComingSoonGuard from '@/components/ui/ComingSoonGuard';
+import IdleGuard from '@/components/auth/IdleGuard';
 
 export const metadata: Metadata = {
   title: 'CRM Enterprise Solutions',
@@ -13,7 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="vi">
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>{children}<IdleGuard /></AuthProvider>
         <NotifyHost />
         <ComingSoonGuard />
       </body>
