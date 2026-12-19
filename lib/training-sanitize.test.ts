@@ -89,4 +89,11 @@ describe('parseDocInput & quyền', () => {
     });
     it('chặn chú thích chứa mã', () => { assert.doesNotMatch(sanitizeHtml('<figure><figcaption><script>x</script><b onclick="1">t</b></figcaption></figure>'), /script|onclick/i); });
   });
+
+  describe('ảnh thư viện nội bộ', () => {
+    it('cho đường dẫn ảnh thư viện đúng dạng, chặn dạng khác', () => {
+      assert.match(sanitizeHtml('<img src="/api/training/images/0123456789abcdef0123456789abcdef">'), /src="\/api\/training\/images\/0123456789abcdef0123456789abcdef"/);
+      for (const bad of ['/api/training/images/abc', '/api/users', '/api/training/images/0123456789abcdef0123456789abcdef/../x', '//evil.com/x.png']) assert.doesNotMatch(sanitizeHtml(`<img src="${bad}">`), /<img/);
+    });
+  });
 });

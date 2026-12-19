@@ -142,6 +142,9 @@ service cloud.firestore {
     match /trainingDocs/{id}/history/{h} { allow read, write: if false; }
     match /trainingDocs/{id} { allow read, write: if false; }
     match /trainingCategories/{id} { allow read, write: if false; }
+    match /trainingImages/{id} { allow read, write: if false; }
+    match /trainingImageData/{id} { allow read, write: if false; }
+    match /trainingImageFolders/{id} { allow read, write: if false; }
     match /contractVersions/{id} { allow read, write: if false; }
     match /contractAppendices/{id} { allow read, write: if false; }
     match /contractRecords/{id} { allow read, write: if false; }

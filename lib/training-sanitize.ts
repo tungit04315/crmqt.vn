@@ -29,7 +29,7 @@ export function safeHref(v: string): string | null {
 const IMG_DATA = /^data:image\/(?:webp|png|jpeg|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 export function safeImgSrc(v: string): string | null {
   const u = decodeEntities(v).trim();
-  if (IMG_DATA.test(u)) return u;
+  if (IMG_DATA.test(u) || /^\/api\/training\/images\/[a-f0-9]{32}$/.test(u)) return u;
   return /^https:\/\/[^\s"'<>]{1,1900}$/i.test(u) ? u : null;
 }
 /** Nguồn khung nhúng (iframe) được phép — chỉ các dịch vụ uy tín. Nguồn khác bị bỏ để tránh khung lừa đảo/mã độc. */

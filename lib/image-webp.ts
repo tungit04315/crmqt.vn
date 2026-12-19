@@ -30,3 +30,16 @@ export async function compressImage(file: File, target = IMG_TARGET_BYTES): Prom
     return { dataUrl: await toDataUrl(best!), bytes: best!.size, width: w, height: h, type };
   } finally { bmp.close(); }
 }
+
+/** Ảnh thu nhỏ cho thư viện (cạnh dài ≤ side, WebP/JPEG ≤ ~10 KB) từ một data URL đã nén. */
+export async function makeThumb(dataUrl: string, side = 180, maxChars = 12_000): Promise<string> {
+  const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Không tạo được ảnh thu nhỏ.')); i.src = dataUrl; });
+  let s = side, q = 0.7, out = '';
+  for (let k = 0; k < 8; k++) {
+    const { w, h } = scaleToFit(img.naturalWidth, img.naturalHeight, s), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (!g) throw new Error('Trình duyệt không hỗ trợ xử lý ảnh.');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    out = c.toDataURL('image/webp', q); if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/jpeg', q);
+    if (out.length <= maxChars) return out; if (q > 0.4) q -= 0.15; else s = Math.round(s * 0.8);
+  }
+  return out;
+}

@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { notify, promptDialog } from '@/components/ui/notify';
 import { compressImage } from '@/lib/image-webp';
+import { uploadToLibrary } from '@/lib/training-images-client';
 import { MAX_HTML } from '@/lib/training-core';
 import { DocStyle } from './DocStyle';
 
@@ -144,9 +145,11 @@ export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt
     setBusy(true);
     try {
       for (const f of list) {
-        const r = await compressImage(f);
-        const chain = ed.chain().focus(); (at === undefined ? chain : chain.setTextSelection(at)).setImage({ src: r.dataUrl, alt: f.name.replace(/\.[^.]+$/, '') }).run();
-        notify.info(`Đã nén ảnh còn ${Math.max(1, Math.round(r.bytes / 1024))} KB (${r.type === 'image/webp' ? 'WebP' : 'JPEG'}).`, 'Chèn ảnh', 2500);
+        let src: string, bytes: number, type: string;
+        try { const u = await uploadToLibrary(f, null); src = u.src; bytes = u.compressed.bytes; type = u.compressed.type; }
+        catch { const r = await compressImage(f); src = r.dataUrl; bytes = r.bytes; type = r.type; } // không lưu được vào thư viện → nhúng thẳng
+        const chain = ed.chain().focus(); (at === undefined ? chain : chain.setTextSelection(at)).setImage({ src, alt: f.name.replace(/\.[^.]+$/, '') }).run();
+        notify.info(`Đã nén ảnh còn ${Math.max(1, Math.round(bytes / 1024))} KB (${type === 'image/webp' ? 'WebP' : 'JPEG'}).`, 'Chèn ảnh', 2500);
       }
       if (ed.getHTML().length > MAX_HTML * 0.85) notify.warning('Nội dung sắp chạm giới hạn dung lượng (khoảng 900 KB). Nên giảm bớt ảnh.', 'Dung lượng', 5000);
     } catch (e) { notify.error(e instanceof Error ? e.message : 'Không chèn được ảnh.', 'Chèn ảnh thất bại'); } finally { setBusy(false); }
