@@ -8,7 +8,7 @@ const ALLOWED = new Set(['p', 'br', 'hr', 'div', 'span', 'h1', 'h2', 'h3', 'h4',
 const DROP = new Set(['script', 'style', 'noscript', 'template', 'object', 'embed', 'svg', 'math', 'textarea', 'select', 'button', 'form', 'title', 'head', 'iframe', 'frame', 'frameset', 'applet']);
 
 const STYLE_PROPS = new Set(['color', 'background-color', 'text-align', 'font-size', 'font-family', 'line-height', 'margin-left', 'padding-left', 'text-indent', 'width', 'min-width', 'height', 'vertical-align', 'font-weight', 'font-style', 'text-decoration']);
-const DATA_ATTRS = new Set(['data-type', 'data-checked', 'data-color', 'data-youtube-video', 'data-colwidth']);
+const DATA_ATTRS = new Set(['data-type', 'data-checked', 'data-color', 'data-youtube-video', 'data-embed-frame', 'data-colwidth']);
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 export function decodeEntities(s: string): string {
@@ -32,7 +32,19 @@ export function safeImgSrc(v: string): string | null {
   if (IMG_DATA.test(u)) return u;
   return /^https:\/\/[^\s"'<>]{1,1900}$/i.test(u) ? u : null;
 }
-const YT = /^https:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/embed\/[\w-]{6,20}(?:\?[\w=&%.-]{0,200})?$/;
+/** Nguồn khung nhúng (iframe) được phép — chỉ các dịch vụ uy tín. Nguồn khác bị bỏ để tránh khung lừa đảo/mã độc. */
+const EMBEDS: { kind: 'youtube' | 'frame'; label: string; re: RegExp }[] = [
+  { kind: 'youtube', label: 'YouTube', re: /^https:\/\/(?:www\.)?(?:youtube\.com|youtube-nocookie\.com)\/embed\/[\w-]{6,20}(?:\?[\w=&%.-]{0,200})?$/ },
+  { kind: 'frame', label: 'Vimeo', re: /^https:\/\/player\.vimeo\.com\/video\/\d{4,12}(?:\?[\w=&%.-]{0,200})?$/ },
+  { kind: 'frame', label: 'Google Maps', re: /^https:\/\/www\.google\.com\/maps\/embed\?[^\s"'<>\\]{1,2000}$/ },
+  { kind: 'frame', label: 'Google Docs / Slides / Sheets / Forms', re: /^https:\/\/docs\.google\.com\/(?:presentation|document|spreadsheets|forms)\/d\/(?:e\/)?[\w-]{10,100}\/(?:embed|preview|pubembed|pub|viewform)(?:\?[\w=&%.-]{0,300})?$/ },
+  { kind: 'frame', label: 'Google Drive', re: /^https:\/\/drive\.google\.com\/file\/d\/[\w-]{10,100}\/preview$/ },
+];
+export const EMBED_PROVIDERS = EMBEDS.map(e => e.label);
+/** Nhận diện địa chỉ nhúng hợp lệ (dùng ở cả hộp thoại chèn và bộ lọc). */
+export function embedInfo(src: string): { kind: 'youtube' | 'frame'; label: string } | null {
+  const u = decodeEntities(src).trim(), e = EMBEDS.find(x => x.re.test(u)); return e ? { kind: e.kind, label: e.label } : null;
+}
 
 function cleanStyle(v: string): string {
   const out: string[] = [];
@@ -87,9 +99,9 @@ export function sanitizeHtml(html: string): string {
     if (skip) { if (closing && name === skip) skip = ''; continue; }
     if (DROP.has(name)) {
       if (closing) continue;
-      if (name === 'iframe') { // chỉ giữ video YouTube nhúng
-        const a = parseAttrs(rest), src = decodeEntities(a.src ?? '').trim();
-        if (YT.test(src)) out.push(`<iframe src="${escAttr(src)}" width="${int(a.width ?? '', 100, 2000) ?? '640'}" height="${int(a.height ?? '', 100, 2000) ?? '360'}" frameborder="0" allowfullscreen></iframe>`);
+      if (name === 'iframe') { // chỉ giữ khung nhúng từ nguồn trong danh sách cho phép
+        const a = parseAttrs(rest), src = decodeEntities(a.src ?? '').trim(), info = embedInfo(src);
+        if (info) out.push(`<iframe src="${escAttr(src)}" width="${int(a.width ?? '', 100, 2000) ?? '640'}" height="${int(a.height ?? '', 100, 2000) ?? '360'}" frameborder="0" allowfullscreen loading="lazy"${info.kind === 'frame' ? ' sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-forms"' : ''}></iframe>`);
       }
       if (!/\/\s*>$/.test(tok)) skip = name;
       continue;

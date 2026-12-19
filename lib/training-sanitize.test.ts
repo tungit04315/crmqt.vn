@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { htmlToText, sanitizeHtml } from './training-sanitize';
+import { embedInfo, htmlToText, sanitizeHtml } from './training-sanitize';
 import { parseDocInput, tcan, searchTextOf, MAX_HTML } from './training-core';
 
 describe('sanitizeHtml — chặn mã độc', () => {
@@ -43,6 +43,14 @@ describe('sanitizeHtml — giữ định dạng hợp lệ', () => {
     assert.equal(sanitizeHtml('<p>a<b>b</p></div><font>c</font>'), '<p>a<b>b</b></p>c');
   });
   it('htmlToText bỏ thẻ và giải mã ký tự', () => assert.equal(htmlToText('<p>Xin&nbsp;chào <b>bạn</b></p><p>a &amp; b</p>'), 'Xin chào bạn a & b'));
+});
+
+describe('khung nhúng (iframe)', () => {
+  const ok = ['https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3919.5!2d106.7', 'https://player.vimeo.com/video/123456789', 'https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOp/embed?start=false', 'https://docs.google.com/forms/d/e/1FAIpQLSabcdefghij/viewform?embedded=true', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/preview', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'];
+  for (const u of ok) it(`giữ: ${u.slice(8, 50)}`, () => { assert.ok(embedInfo(u)); assert.match(sanitizeHtml(`<iframe src="${u}" height="500" onload="x()"></iframe>`), /^<iframe src="https:\/\/[^"]+" width="640" height="500" frameborder="0" allowfullscreen loading="lazy"/); });
+  it('khung của dịch vụ ngoài YouTube có sandbox; YouTube thì không', () => { assert.match(sanitizeHtml(`<iframe src="${ok[1]}"></iframe>`), /sandbox="allow-scripts/); assert.doesNotMatch(sanitizeHtml(`<iframe src="${ok[5]}"></iframe>`), /sandbox/); });
+  const bad = ['https://evil.com/embed/x', 'http://www.youtube.com/embed/dQw4w9WgXcQ', 'https://www.youtube.com.evil.com/embed/dQw4w9WgXcQ', 'https://docs.google.com.evil.com/presentation/d/1AbCdEfGhIjKlMnOp/embed', 'https://www.google.com/maps/dir/?api=1', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view', 'javascript:alert(1)', 'data:text/html,<script>1</script>'];
+  for (const u of bad) it(`chặn: ${u.slice(0, 50)}`, () => { assert.equal(embedInfo(u), null); assert.doesNotMatch(sanitizeHtml(`<iframe src="${u}"></iframe>`), /iframe/); });
 });
 
 describe('parseDocInput & quyền', () => {

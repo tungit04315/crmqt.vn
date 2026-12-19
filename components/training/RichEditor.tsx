@@ -19,6 +19,9 @@ import TableHeader from '@tiptap/extension-table-header';
 import TableCell from '@tiptap/extension-table-cell';
 import Image from '@tiptap/extension-image';
 import Youtube from '@tiptap/extension-youtube';
+import { EmbedFrame } from './EmbedFrame';
+import EmbedDialog from './EmbedDialog';
+import ImageDialog from './ImageDialog';
 import Placeholder from '@tiptap/extension-placeholder';
 import CharacterCount from '@tiptap/extension-character-count';
 import {
@@ -53,8 +56,8 @@ function Palette_({ title, icon, current, onPick, onClear }: { title: string; ic
         <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => { onClear(); setOpen(false); }} className="rounded-md px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Bỏ màu</button></div></div>}</div>);
 }
 
-function Toolbar({ editor, onImages, busy, full, onFull }: { editor: Editor; onImages: (f: FileList | null) => void; busy: boolean; full: boolean; onFull: () => void }) {
-  const file = useRef<HTMLInputElement>(null), c = () => editor.chain().focus();
+function Toolbar({ editor, onImageDialog, onEmbedDialog, full, onFull }: { editor: Editor; onImageDialog: () => void; onEmbedDialog: () => void; full: boolean; onFull: () => void }) {
+  const c = () => editor.chain().focus();
   const ts = editor.getAttributes('textStyle') as { color?: string; fontFamily?: string; fontSize?: string }, hl = (editor.getAttributes('highlight') as { color?: string }).color;
   const level = ([1, 2, 3, 4] as const).find(l => editor.isActive('heading', { level: l })), blockAttr = (editor.getAttributes('heading').lineHeight ?? editor.getAttributes('paragraph').lineHeight ?? '') as string;
   const inList = editor.isActive('listItem') || editor.isActive('taskItem'), inTable = editor.isActive('table');
@@ -65,11 +68,6 @@ function Toolbar({ editor, onImages, busy, full, onFull }: { editor: Editor; onI
     const href = /^(https?:|mailto:|tel:)/i.test(u) ? u : /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(u) ? `mailto:${u}` : `https://${u}`;
     if (editor.state.selection.empty && !editor.isActive('link')) editor.chain().focus().insertContent({ type: 'text', text: u, marks: [{ type: 'link', attrs: { href } }] }).run();
     else c().extendMarkRange('link').setLink({ href }).run();
-  }
-  async function setVideo() {
-    const v = await promptDialog({ title: 'Chèn video YouTube', message: 'Dán đường dẫn video YouTube.', placeholder: 'https://www.youtube.com/watch?v=…' }); if (!v) return;
-    if (!/(youtube\.com|youtu\.be)\//i.test(v)) { notify.warning('Chỉ hỗ trợ đường dẫn YouTube.', 'Đường dẫn chưa đúng', 3000); return; }
-    c().setYoutubeVideo({ src: v.trim() }).run();
   }
   const sink = () => (inList ? c().sinkListItem(editor.isActive('taskItem') ? 'taskItem' : 'listItem').run() : c().indentBlock().run());
   const lift = () => (inList ? c().liftListItem(editor.isActive('taskItem') ? 'taskItem' : 'listItem').run() : c().outdentBlock().run());
@@ -106,13 +104,12 @@ function Toolbar({ editor, onImages, busy, full, onFull }: { editor: Editor; onI
       <Btn title="Trích dẫn" active={editor.isActive('blockquote')} onClick={() => c().toggleBlockquote().run()}><Quote size={16} /></Btn>
       <Btn title="Đường kẻ ngang" onClick={() => c().setHorizontalRule().run()}><Minus size={16} /></Btn>
       <Btn title="Mã (trong dòng)" active={editor.isActive('code')} onClick={() => c().toggleCode().run()}><Code size={16} /></Btn>
-      <Btn title="Khối mã" active={editor.isActive('codeBlock')} onClick={() => c().toggleCodeBlock().run()}><FileCode2 size={16} /></Btn><Sep />
+      <Btn title="Khối mã (nền tối, có nhãn MÃ CODE)" active={editor.isActive('codeBlock')} onClick={() => { const on = !editor.isActive('codeBlock'); c().toggleCodeBlock().run(); if (on) notify.info('Nhập hoặc dán đoạn code vào khung nền tối có nhãn MÃ CODE. Bấm lại nút này để thoát khối mã.', 'Đã chèn khối mã', 4000); }}><FileCode2 size={16} /></Btn><Sep />
       <Btn title="Chèn / sửa liên kết" active={editor.isActive('link')} onClick={setLink}><Link2 size={16} /></Btn>
       <Btn title="Gỡ liên kết" disabled={!editor.isActive('link')} onClick={() => c().extendMarkRange('link').unsetLink().run()}><Link2Off size={16} /></Btn>
-      <Btn title="Chèn ảnh (tự nén WebP)" disabled={busy} onClick={() => file.current?.click()}>{busy ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}</Btn>
-      <input ref={file} type="file" accept="image/*" multiple hidden onChange={e => { onImages(e.target.files); e.target.value = ''; }} />
+      <Btn title="Chèn ảnh (tự nén WebP)" onClick={onImageDialog}><ImagePlus size={16} /></Btn>
       <Btn title="Chèn bảng 3×3" onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table2 size={16} /></Btn>
-      <Btn title="Chèn video YouTube" onClick={setVideo}><Video size={16} /></Btn><Sep />
+      <Btn title="Chèn video / khung nhúng (YouTube, Google Maps, Docs…)" onClick={onEmbedDialog}><Video size={16} /></Btn><Sep />
       <Btn title={full ? 'Thu nhỏ' : 'Toàn màn hình'} active={full} onClick={onFull}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</Btn>
     </div>
     {inTable && <div className="flex flex-wrap items-center gap-0.5 border-t border-slate-200 bg-blue-50/60 p-1.5" role="toolbar" aria-label="Công cụ bảng">
@@ -132,7 +129,7 @@ function Toolbar({ editor, onImages, busy, full, onFull }: { editor: Editor; onI
 
 /** Trình soạn thảo kiểu Word (Tiptap): 40+ công cụ, ảnh tự nén WebP. Không điều khiển từ ngoài: `initialHtml` chỉ dùng khi khởi tạo. */
 export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt đầu soạn nội dung tài liệu…' }: { initialHtml: string; onChange: (html: string) => void; placeholder?: string }) {
-  const [busy, setBusy] = useState(false), [full, setFull] = useState(false), editorRef = useRef<Editor | null>(null);
+  const [busy, setBusy] = useState(false), [imgOpen, setImgOpen] = useState(false), [embedOpen, setEmbedOpen] = useState(false), [full, setFull] = useState(false), editorRef = useRef<Editor | null>(null);
   async function addImages(files: FileList | File[] | null, at?: number) {
     const ed = editorRef.current; if (!ed || !files) return; const list = Array.from(files).filter(f => f.type.startsWith('image/')); if (!list.length) return;
     setBusy(true);
@@ -151,7 +148,7 @@ export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }), Underline, Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }), TextStyle, Color, FontFamily, Highlight.configure({ multicolor: true }), Subscript, Superscript, DocStyle,
       TaskList, TaskItem.configure({ nested: true }), Table.configure({ resizable: true }), TableRow, TableHeader, TableCell, Image.configure({ allowBase64: true }),
-      Youtube.configure({ nocookie: true, width: 640, height: 360 }), Placeholder.configure({ placeholder }), CharacterCount,
+      Youtube.configure({ nocookie: true, width: 640, height: 360 }), EmbedFrame, Placeholder.configure({ placeholder }), CharacterCount,
     ],
     content: initialHtml,
     editorProps: {
@@ -165,10 +162,12 @@ export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt
   useEffect(() => { if (!full) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); }; document.addEventListener('keydown', k); document.body.style.overflow = 'hidden'; return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; }; }, [full]);
   if (!editor) return <div className="grid h-72 place-items-center rounded-xl border border-slate-200 bg-white text-sm text-slate-500"><Loader2 size={18} className="mr-2 inline animate-spin" />Đang tải trình soạn thảo…</div>;
   const words = (editor.storage.characterCount as { words: () => number; characters: () => number }), kb = Math.round(editor.getHTML().length / 1024);
-  return (<div className={`flex flex-col overflow-hidden border border-slate-200 bg-white ${full ? 'fixed inset-0 z-[60] rounded-none' : 'rounded-xl shadow-sm'}`}>
-    <Toolbar editor={editor} onImages={f => void addImages(f)} busy={busy} full={full} onFull={() => setFull(f => !f)} />
+  return (<div className={`flex flex-col overflow-hidden border border-slate-200 bg-white ${full ? 'fixed inset-0 z-[45] rounded-none' : 'rounded-xl shadow-sm'}`}>
+    <Toolbar editor={editor} onImageDialog={() => setImgOpen(true)} onEmbedDialog={() => setEmbedOpen(true)} full={full} onFull={() => setFull(f => !f)} />
     <div className={`${full ? 'flex-1' : 'max-h-[70vh]'} overflow-y-auto`}><EditorContent editor={editor} /></div>
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500"><span>{words.words().toLocaleString('vi-VN')} từ · {words.characters().toLocaleString('vi-VN')} ký tự</span>
       <span className={kb > 700 ? 'font-semibold text-amber-600' : ''}>Dung lượng: {kb.toLocaleString('vi-VN')} / {Math.round(MAX_HTML / 1024)} KB</span></div>
+    {imgOpen && <ImageDialog onClose={() => setImgOpen(false)} onInsert={imgs => { const ch = editor.chain().focus(); for (const im of imgs) ch.setImage({ src: im.dataUrl, alt: im.alt }); ch.run(); if (editor.getHTML().length > MAX_HTML * 0.85) notify.warning('Nội dung sắp chạm giới hạn dung lượng (khoảng 900 KB). Nên giảm bớt ảnh.', 'Dung lượng', 5000); }} />}
+    {embedOpen && <EmbedDialog onClose={() => setEmbedOpen(false)} onInsert={r => { const ch = editor.chain().focus(); if (r.kind === 'youtube') ch.setYoutubeVideo({ src: r.src }).run(); else ch.setEmbedFrame({ src: r.src, height: r.height }).run(); }} />}
   </div>);
 }
