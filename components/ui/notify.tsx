@@ -36,10 +36,10 @@ function push(kind: NotifyKind, message: string, title?: string, ms?: number) {
   setState({ toasts: [...state.toasts, { id: ++seq, kind, message, title: title ?? META[kind].title, ms }].slice(-4) });
 }
 export const notify = {
-  success: (message: string, title?: string) => push('success', message, title),
-  error: (message: string, title?: string) => push('error', message, title),
+  success: (message: string, title?: string, ms?: number) => push('success', message, title, ms),
+  error: (message: string, title?: string, ms?: number) => push('error', message, title, ms),
   warning: (message: string, title?: string, ms?: number) => push('warning', message, title, ms), // ms: tự đóng sau ms mili-giây (mặc định theo loại)
-  info: (message: string, title?: string) => push('info', message, title),
+  info: (message: string, title?: string, ms?: number) => push('info', message, title, ms),
 };
 const dismiss = (id: number) => setState({ toasts: state.toasts.filter(t => t.id !== id) });
 

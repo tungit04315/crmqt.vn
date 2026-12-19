@@ -25,6 +25,9 @@ async function categoriesOf(orgId: string): Promise<CatRow[]> {
   }
   return snap.docs.map(d => ({ id: d.id, name: String(d.data().name ?? ''), order: Number(d.data().order ?? 0) })).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'vi'));
 }
+export async function listTrainingCategories(c: Ctx) {
+  const cats = await categoriesOf(c.orgId); return { categories: cats.map(x => ({ ...x, count: 0 })) as CategoryDto[], can: { manageCategory: tcan.manageCategory(actor(c)), lock: tcan.lock(actor(c)) } };
+}
 async function allDocs(orgId: string): Promise<DocRow[]> {
   const snap = await adminDb().collection(DOCS).where('organizationId', '==', orgId).limit(MAX_LIST).get();
   return snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<DocRow, 'id'>) })).filter(d => !d.deletedAt);

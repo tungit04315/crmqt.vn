@@ -114,5 +114,9 @@ export const ROUTE_PATTERNS: string[] = [
   "/tasks/mine",
   "/tasks/overdue",
   "/tasks/settings",
-  "/tasks/trash"
+  "/tasks/trash",
+  "/training",
+  "/training/[id]",
+  "/training/[id]/edit",
+  "/training/new"
 ];
