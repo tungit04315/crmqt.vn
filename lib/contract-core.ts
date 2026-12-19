@@ -34,6 +34,9 @@ export const matchView = (view: string | undefined, e: CEffective) => !view || v
 // ---------------- Phân quyền (GIẢ ĐỊNH — brief chưa có ma trận; chỉnh tại đây) ----------------
 export const CONTRACT_WRITE_ROLES = ['super_admin', 'director', 'manager', 'sales'];
 export const CONTRACT_MANAGER_ROLES = ['super_admin', 'director', 'manager'];
+/** Chỉ các vai trò này được sửa thông tin Bên B (công ty) trong hợp đồng và cập nhật mặc định chung; vai trò khác dùng đúng Bên B của công ty. */
+export const PARTY_B_EDIT_ROLES = ['super_admin', 'director'];
+export const canEditPartyB = (role: string) => PARTY_B_EDIT_ROLES.includes(role);
 export const CONTRACT_APPROVE_ROLES = ['super_admin', 'director']; // duyệt hợp đồng, duyệt yêu cầu gia hạn/điều chỉnh/thanh lý, chấm dứt trước hạn
 export const CONTRACT_VIEW_ROLES = ['super_admin', 'director', 'manager', 'sales', 'accountant', 'operations']; // khớp scopeOf bên dưới (dùng ẩn/hiện menu; máy chủ vẫn kiểm tra lại)
 /** accountant: xem toàn công ty; operations: xem theo phòng ban (chỉ đọc) — để nhận lịch thanh toán / làm căn cứ triển khai */

@@ -44,6 +44,7 @@ beforeEach(async () => {
   fake.data.set('users/salesA', { email: 'nv@b.vn', displayName: 'NV A' });
   P = await import('./party-signature'); await P.putPartySignature(dir, { image: png(true, 80, 40) });
   S.deps.mailer = () => ({ send: async m => { if (mailFail) throw new HttpError(502, 'email-failed', 'EmailJS từ chối'); mails.push(m); return { id: `m${mails.length}` }; } });
+  fake.data.set('companyProfile/org1', { name: B.companyName, taxCode: B.taxCode, address: B.address, phone: B.hotline, email: B.email, bankName: B.bankName, bankAccount: B.bankAccount, bankHolder: B.bankHolder, representativeName: B.representativeName, representativePosition: B.representativePosition });
   fake.data.set('customers/c1', { organizationId: 'org1', ownerUid: 'salesA', departmentId: 'dA', code: 'KH001', name: 'Công ty A', deletedAt: null });
 });
 

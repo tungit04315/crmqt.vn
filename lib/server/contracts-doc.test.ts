@@ -25,7 +25,7 @@ beforeEach(async () => {
   fake = new FakeDb(); K = await import('./contracts');
   fake.data.set('customers/c1', { organizationId: 'org1', ownerUid: 'salesA', departmentId: 'dA', code: 'KH001', name: 'Công ty A', deletedAt: null });
   fake.data.set('contacts/ct1', { organizationId: 'org1', customerId: 'c1', name: 'Nguyễn Văn B' });
-  fake.data.set('companyProfile/org1', { name: 'Công ty B', taxCode: '0101010101', address: 'Hà Nội', phone: '1900', email: 'b@b.vn', bankName: 'VCB', bankAccount: '123', bankHolder: 'CT B' });
+  fake.data.set('companyProfile/org1', { name: 'Công ty B', taxCode: '0101010101', address: 'Hà Nội', phone: '1900', email: 'b@b.vn', bankName: 'VCB', bankAccount: '123', bankHolder: 'CT B', representativeName: 'Lê B', representativePosition: 'Giám đốc' });
 });
 
 describe('tạo hợp đồng theo loại', () => {
@@ -54,8 +54,17 @@ describe('tạo hợp đồng theo loại', () => {
   });
   it('lưu Bên B làm mặc định cho lần sau; chưa có thì lấy từ hồ sơ doanh nghiệp', async () => {
     assert.equal((await K.docDefaults(salesA)).partyB.companyName, 'Công ty B');
-    fake.data.set('companyProfile/org1', { name: 'Đổi tên' }); await create(salesA);
+    fake.data.set('companyProfile/org1', { name: 'Đổi tên' }); await create(dir);
     assert.equal((await K.docDefaults(salesA)).partyB.companyName, 'Công ty B');
+  });
+  it('chỉ Quản trị viên/Giám đốc được sửa Bên B: vai trò khác bị máy chủ ép dùng Bên B của công ty và không đổi được mặc định chung', async () => {
+    const fake1 = { ...B, bankAccount: '999-GIẢ', companyName: 'Công ty lạ' };
+    const { id } = await create(salesA, {}, 'web', webDoc({ partyB: fake1 })), pb = (row(id).doc as { partyB: { bankAccount: string; companyName: string } }).partyB;
+    assert.deepEqual([pb.bankAccount, pb.companyName], ['123', 'Công ty B']);
+    assert.equal(fake.data.get('settings/org1')?.partyB, undefined);
+    const { id: id2 } = await create(dir, {}, 'web', webDoc({ contractNumber: 'DIR-01', partyB: { ...B, bankAccount: '555' } }));
+    assert.equal((row(id2).doc as { partyB: { bankAccount: string } }).partyB.bankAccount, '555');
+    assert.equal((await K.docDefaults(salesA)).partyB.bankAccount, '555');
   });
 });
 
@@ -73,6 +82,17 @@ describe('sửa hợp đồng theo loại', () => {
     await fails(K.updateDocContract(salesB, a, { version: 1, doc: webDoc() }), 404);
     await K.transitionContract(salesA, a, { action: 'submit' });
     await fails(K.updateDocContract(dir, a, { version: 2, doc: webDoc() }), 409, 'locked');
+  });
+});
+
+describe('quyền sửa Bên B khi chỉnh sửa hợp đồng', () => {
+  it('vai trò khác giữ nguyên Bên B đã lưu; Giám đốc sửa được', async () => {
+    const id = (await create(dir, {}, 'web', webDoc({ partyB: { ...B, bankAccount: '777' } }))).id;
+    await K.updateDocContract(dir, id, { version: 1, doc: webDoc({ partyB: { ...B, bankAccount: '888' } }) });
+    assert.equal((row(id).doc as { partyB: { bankAccount: string } }).partyB.bankAccount, '888');
+    row(id).ownerUid = 'salesA'; row(id).departmentId = 'dA';
+    await K.updateDocContract(salesA, id, { version: 2, doc: webDoc({ partyB: { ...B, bankAccount: 'GIẢ' } }) });
+    assert.equal((row(id).doc as { partyB: { bankAccount: string } }).partyB.bankAccount, '888');
   });
 });
 

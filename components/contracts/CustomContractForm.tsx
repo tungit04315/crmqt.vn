@@ -18,6 +18,8 @@ import { ActionBar, Group, PaymentEditor, SideSummary } from './WizardKit';
 import type { Contact } from '@/types/lead';
 import type { ContractDetail } from '@/types/contract';
 import { btn, errMsg } from './ui';
+import { canEditPartyB } from '@/lib/contract-core';
+import { Lock } from 'lucide-react';
 
 type Dict = Record<string, string>;
 interface Inst { percent: string; condition: string }
@@ -119,10 +121,11 @@ export default function CustomContractForm({ mode, templateId, quotationId }: { 
       : x.type === 'number' || x.type === 'percent' ? <input className={inp} type="number" inputMode="decimal" step="any" min={0} max={x.type === 'percent' ? 100 : undefined} value={v} onChange={e => setV(x.key, e.target.value)} />
       : <input className={inp} maxLength={300} value={v} onChange={e => setV(x.key, e.target.value)} />}</L>;
   };
-  const party = (who: 'A' | 'B') => { const p = who === 'A' ? f.partyA : f.partyB, set = who === 'A' ? setA : setB, t = (k: string, label: string, wide = false, max = 200) => <L t={label} wide={wide}><input className={inp} maxLength={max} value={p[k] ?? ''} onChange={e => set(k, e.target.value)} /></L>;
+  const party = (who: 'A' | 'B') => { const ro = who === 'B' && !canEditPartyB(profile?.role ?? ''), p = who === 'A' ? f.partyA : f.partyB, set = who === 'A' ? setA : setB, t = (k: string, label: string, wide = false, max = 200) => <L t={label} wide={wide}><input className={inp} disabled={ro} maxLength={max} value={p[k] ?? ''} onChange={e => set(k, e.target.value)} /></L>;
     return (<Group title={who === 'A' ? 'Thông tin Bên A (khách hàng)' : 'Thông tin Bên B (doanh nghiệp)'}>
+      {ro && <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 md:col-span-2"><Lock size={14} className="mt-0.5 shrink-0" />Thông tin Bên B lấy từ Cài đặt → Doanh nghiệp. Chỉ Quản trị viên hoặc Giám đốc được chỉnh sửa.</p>}
       {t('companyName', 'Tên đơn vị / cá nhân *', true)}{t('taxCode', 'Mã số thuế / CCCD *', false, 30)}{t('address', 'Địa chỉ *', true, 300)}
-      <L t="Danh xưng"><select className={inp} value={p.representativeTitle} onChange={e => set('representativeTitle', e.target.value)}><option>Ông</option><option>Bà</option></select></L>
+      <L t="Danh xưng"><select className={inp} disabled={ro} value={p.representativeTitle} onChange={e => set('representativeTitle', e.target.value)}><option>Ông</option><option>Bà</option></select></L>
       {t('representativeName', 'Người đại diện *', false, 100)}{t('representativePosition', 'Chức vụ *', false, 100)}{t(who === 'A' ? 'phone' : 'hotline', who === 'A' ? 'Số điện thoại *' : 'Số điện thoại', false, 30)}{t('email', 'Email', false, 200)}
       {who === 'B' && <>{t('bankAccount', 'Số tài khoản', false, 50)}{t('bankName', 'Ngân hàng', false, 100)}{t('bankHolder', 'Chủ tài khoản', false, 100)}</>}</Group>); };
 

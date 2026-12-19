@@ -25,6 +25,7 @@ const create = (c: Ctx, tid: string, doc: unknown = docIn(), extra: Record<strin
 
 beforeEach(async () => {
   fake = new FakeDb(); T = await import('./contract-templates'); K = await import('./contracts');
+  fake.data.set('companyProfile/org1', { name: B.companyName, taxCode: B.taxCode, address: B.address, representativeName: B.representativeName, representativePosition: B.representativePosition });
   fake.data.set('customers/c1', { organizationId: 'org1', ownerUid: 'salesA', departmentId: 'dA', code: 'KH001', name: 'Cty A', deletedAt: null });
 });
 

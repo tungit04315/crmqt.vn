@@ -9,7 +9,7 @@ import { actorOf, customerMap, iso } from './opportunities';
 import { inScope, scopeOf as oppScopeOf, type Change } from '../opportunity-core';
 import {
   ACTION_LABEL, applyRequest, C_STATUS_LABEL, ccan, checkRequest, checkTransition, contractsCsv, daysLeft, diffContract, effectiveStatus, parseAction, parseAppendix, parseContract, parseRecord, parseRequest,
-  parseVersion, scopeOf, todayVN, type COwned, type CStatus, type ContractInput, type ReqStatus, type ReqType,
+  parseVersion, scopeOf, todayVN, type COwned, type CStatus, type ContractInput, type ReqStatus, type ReqType, canEditPartyB,
 } from '../contract-core';
 import type { AppendixDto, ContractDetail, ContractDto, ContractFlags, ContractHistoryDto, ContractListDto, ListKind, RecordDto, RequestDto, VersionDto } from '@/types/contract';
 import type { ContactInfo, CustomerInfo } from '@/types/quotation';
@@ -165,11 +165,18 @@ const numberKey = (orgId: string, n: string) => `${orgId}_${createHash('sha256')
 /** Giá trị mặc định cho wizard: Bên B lấy từ lần tạo gần nhất, nếu chưa có thì từ hồ sơ doanh nghiệp. */
 export async function docDefaults(c: Ctx) {
   const a = actorOf(c); if (!ccan.create(a)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền tạo hợp đồng.');
-  const s = (await adminDb().doc(`${COL.settings}/${c.orgId}`).get()).data(), co = await getCompany(c.orgId);
+  return { partyB: await partyBDefaults(c.orgId) };
+}
+/** Bên B mặc định của tổ chức: ưu tiên bản đã lưu chung, thiếu thì lấy từ Cài đặt → Doanh nghiệp. */
+async function partyBDefaults(orgId: string): Promise<Partial<PartyB>> {
+  const s = (await adminDb().doc(`${COL.settings}/${orgId}`).get()).data(), co = await getCompany(orgId);
   const partyB: Partial<PartyB> = (s?.partyB as Partial<PartyB> | undefined) ?? { companyName: co?.name ?? '', taxCode: co?.taxCode ?? '', address: co?.address ?? '', hotline: co?.phone ?? '', email: co?.email ?? '', bankAccount: co?.bankAccount ?? '', bankName: co?.bankName ?? '', bankHolder: co?.bankHolder ?? '', representativeTitle: co?.representativeTitle ?? 'Ông', representativeName: co?.representativeName ?? '', representativePosition: co?.representativePosition ?? '' };
   for (const k of ['representativeTitle', 'representativeName', 'representativePosition'] as const) if (!partyB[k] && co?.[k]) partyB[k] = co[k]; // hồ sơ cũ thiếu người đại diện → lấy từ Cài đặt → Doanh nghiệp
-  return { partyB };
+  return partyB;
 }
+/** Vai trò không có quyền sửa Bên B: máy chủ BỎ giá trị client gửi và dùng Bên B tin cậy (mặc định công ty / bản đã lưu của hợp đồng). */
+function withPartyB(b: Record<string, unknown>, partyB: unknown): Record<string, unknown> { return { ...b, doc: b.doc && typeof b.doc === 'object' ? { ...(b.doc as object), partyB } : b.doc }; }
+const PARTY_B_HINT = ' Thông tin Bên B lấy từ Cài đặt → Doanh nghiệp; hãy nhờ Quản trị viên hoặc Giám đốc bổ sung.';
 const customNumberPrefix = (code: string, signDate: string, rep: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(signDate); return m ? `${m[3]}${m[2]}${m[1].slice(2)}${initialsOf(rep) || 'KH'}/${code}` : ''; };
 /** Kiểm tra dữ liệu hợp đồng tạo từ mẫu tùy chỉnh theo mẫu ĐANG DÙNG (máy chủ tự nạp mẫu, không tin bản mẫu từ client). */
 async function customParsed(c: Ctx, b: Record<string, unknown>) {
@@ -189,8 +196,8 @@ export async function nextDocNumber(c: Ctx, kind: string, signDate: string, rep:
 }
 export async function createDocContract(c: Ctx, raw: unknown) {
   const a = actorOf(c); if (!ccan.create(a)) throw new HttpError(403, 'forbidden', 'Bạn không có quyền tạo hợp đồng.');
-  const b = body(raw), requestId = requestIdOf(raw), db = adminDb();
-  const doc = b.docKind === 'custom' ? await customParsed(c, b) : parseDocContract(b.docKind, b.doc); if (!doc.ok) throw new HttpError(400, 'invalid', doc.error);
+  const mayEditB = canEditPartyB(c.role), b0 = body(raw), b = mayEditB ? b0 : withPartyB(b0, await partyBDefaults(c.orgId)), requestId = requestIdOf(raw), db = adminDb();
+  const doc = b.docKind === 'custom' ? await customParsed(c, b) : parseDocContract(b.docKind, b.doc); if (!doc.ok) throw new HttpError(400, 'invalid', mayEditB || !/Bên B|công ty/i.test(doc.error) ? doc.error : doc.error + PARTY_B_HINT);
   let customerId = typeof b.customerId === 'string' ? b.customerId : ''; if (!customerId) throw new HttpError(400, 'invalid', 'Vui lòng chọn khách hàng.');
   let quotation: { id: string; code: string } | null = null, owner = { uid: c.uid, name: c.name, departmentId: c.departmentId, branchId: c.branchId };
   const quotationId = typeof b.quotationId === 'string' && b.quotationId ? b.quotationId : null;
@@ -213,7 +220,7 @@ export async function createDocContract(c: Ctx, raw: unknown) {
     if (nm.exists) throw new HttpError(409, 'duplicate-number', `Số hợp đồng “${d.data.contractNumber}” đã tồn tại. Vui lòng sửa lại số hợp đồng.`);
     const n = ((cn.data()?.value as number | undefined) ?? 0) + 1, code = `HD${String(n).padStart(5, '0')}`;
     tx.set(counter, { value: n }); tx.set(nref, { organizationId: c.orgId, contractId: ref.id, contractNumber: d.data.contractNumber });
-    tx.set(sref, { organizationId: c.orgId, partyB: d.data.partyB, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (mayEditB) tx.set(sref, { organizationId: c.orgId, partyB: d.data.partyB, updatedAt: FieldValue.serverTimestamp() }, { merge: true }); // chỉ Quản trị viên/Giám đốc cập nhật mặc định chung
     tx.set(ref, { customerId, contactId, representative: d.data.partyA.representativeName, title: d.title, type: 'service', value: d.value, startDate: d.startDate, endDate: d.endDate, paymentTerms: '', content: '', opportunityId: null,
       docKind: d.data.kind, contractNumber: d.data.contractNumber, doc: d.data, code, organizationId: c.orgId, departmentId: owner.departmentId, branchId: owner.branchId, ownerUid: owner.uid, ownerName: owner.name, customerCode: cust.code, customerName: cust.name,
       quotationId: quotation?.id ?? null, quotationCode: quotation?.code ?? '', status: 'draft', signedDate: null, signedAt: null, endedAt: null, endReason: '', liquidationDate: null, versionCount: 0, appendixCount: 0,
@@ -225,8 +232,9 @@ export async function createDocContract(c: Ctx, raw: unknown) {
 }
 /** Sửa nội dung hợp đồng theo loại — chỉ khi còn dự thảo (sau khi gửi duyệt/gửi ký, thay đổi tạo phiên bản mới và phải ký lại). */
 export async function updateDocContract(c: Ctx, id: string, raw: unknown) {
-  const b = body(raw), version = b.version; if (typeof version !== 'number') throw new HttpError(400, 'invalid', 'Thiếu số phiên bản.');
+  const b0 = body(raw), version = b0.version; if (typeof version !== 'number') throw new HttpError(400, 'invalid', 'Thiếu số phiên bản.');
   const pre = await loadContract(c, id); if (!pre.docKind) throw new HttpError(422, 'not-doc-contract', 'Hợp đồng này không tạo theo loại Web/SEO/Tích xanh.');
+  const b = canEditPartyB(c.role) ? b0 : withPartyB(b0, (pre.doc as { partyB?: unknown } | null | undefined)?.partyB); // vai trò khác giữ nguyên Bên B đã lưu
   const old = pre.doc as { template?: unknown; templateId?: string; templateVersion?: number } | null | undefined;
   const doc = pre.docKind === 'custom' ? parseCustomContract(old!.template as never, { id: old!.templateId ?? '', version: old!.templateVersion ?? 1 }, b.doc) : parseDocContract(pre.docKind, b.doc); if (!doc.ok) throw new HttpError(400, 'invalid', doc.error);
   const d = { ...doc.value, data: stripUndefined(doc.value.data) }, db = adminDb(), orgId = c.orgId, oldNum = pre.contractNumber ?? '';
