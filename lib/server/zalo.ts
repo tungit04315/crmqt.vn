@@ -4,7 +4,8 @@ import { adminDb } from './firebase-admin';
 import type { Ctx } from './auth';
 import { HttpError } from './errors';
 import { LINK_TTL_MS, codeFromText, newLinkCode, parseIncoming, reminderText, webhookSecret } from '../zalo-core';
-import { OVERDUE_GRACE_MS, dueReminder, groupOf, isTerminal } from '../task-core';
+import { OVERDUE_GRACE_MS, dueReminder, formatDateTime, groupOf, isTerminal } from '../task-core';
+import { PRIORITY_LABEL, type TaskPriority } from '@/types/task';
 import { getTaskConfig } from './tasks';
 import { timingSafeEqual } from 'node:crypto';
 
@@ -88,7 +89,13 @@ export async function sendZaloReminders(orgId: string, nowMs = Date.now()): Prom
     });
     if (!claimed) continue;
     const overdue = r.send === 'overdue', uids = [...new Set([d.ownerUid, ...(d.collaboratorUids ?? []), ...(overdue ? [d.assignerUid] : [])])] as string[];
-    const text = reminderText({ kind: overdue ? 'overdue' : 'before', code: d.code, title: d.title, deadlineText: new Date(dl).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }), minutesLeft: Math.round((dl - nowMs) / 60_000), ownerName: d.ownerName }, baseUrl(), `/tasks/${s.id}`);
+    const text = reminderText({
+      kind: overdue ? 'overdue' : 'before', code: d.code, title: d.title, deadlineText: formatDateTime(dl), minutesLeft: overdue ? Math.round((nowMs - dl) / 60_000) : Math.round((dl - nowMs) / 60_000), ownerName: d.ownerName,
+      priority: PRIORITY_LABEL[d.priority as TaskPriority] ?? '', type: d.type ?? '', status: cfg.statuses.find(x => x.key === d.status)?.label ?? d.status ?? '', progress: typeof d.progress === 'number' ? d.progress : null,
+      startText: d.startAt ? formatDateTime((d.startAt as Timestamp).toMillis()) : '', assignerName: d.assignerName && d.assignerName !== d.ownerName ? d.assignerName : '',
+      collaborators: ((d.collaborators ?? []) as { name?: string }[]).map(x => String(x.name ?? '')).filter(Boolean), customer: d.customerName ? `${d.customerCode ? `${d.customerCode} – ` : ''}${d.customerName}` : '',
+      checklist: Array.isArray(d.checklist) ? { done: (d.checklist as { done: boolean }[]).filter(x => x.done).length, total: d.checklist.length } : null, description: d.description ?? '',
+    }, baseUrl(), `/tasks/${s.id}`);
     for (const u of await db.getAll(...uids.map(x => db.doc(`users/${x}`)))) {
       const ud = u.data(); if (ud && ud.organizationId === orgId && ud.status === 'active' && typeof ud.zaloChatId === 'string' && ud.zaloChatId && await zaloSend(ud.zaloChatId, text)) sent++;
     }

@@ -24,8 +24,33 @@ export function parseIncoming(raw: unknown): ZaloIncoming | null {
   if (!chatId || !text) return null;
   return { chatId, text: text.slice(0, 500) };
 }
-export function reminderText(i: { kind: 'before' | 'overdue'; code: string; title: string; deadlineText: string; minutesLeft: number; ownerName: string }, baseUrl: string, path: string): string {
-  const left = i.minutesLeft >= 1440 ? `${Math.round(i.minutesLeft / 1440)} ngày` : i.minutesLeft >= 60 ? `${Math.round(i.minutesLeft / 60)} giờ` : `${Math.max(1, i.minutesLeft)} phút`;
-  const head = i.kind === 'overdue' ? '⚠️ Công việc ĐÃ QUÁ HẠN' : `⏰ Công việc sắp đến hạn (còn khoảng ${left})`;
-  return `${head}\n${i.code} – ${i.title}\nDeadline: ${i.deadlineText}\nNgười thực hiện: ${i.ownerName}${baseUrl ? `\n${baseUrl}${path}` : ''}`.slice(0, 2000);
+export interface ReminderInfo {
+  kind: 'before' | 'overdue'; code: string; title: string; deadlineText: string; minutesLeft: number; ownerName: string;
+  priority?: string; type?: string; status?: string; progress?: number | null; startText?: string; assignerName?: string; collaborators?: string[];
+  customer?: string; checklist?: { done: number; total: number } | null; description?: string; teamName?: string;
+}
+/** “2 ngày 3 giờ”, “5 giờ 20 phút”, “35 phút” — tối đa hai đơn vị liền kề cho dễ đọc. */
+export function humanDuration(minutes: number): string {
+  const m = Math.max(1, Math.round(Math.abs(minutes))), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mi = m % 60;
+  if (d > 0) return h > 0 ? `${d} ngày ${h} giờ` : `${d} ngày`;
+  if (h > 0) return mi > 0 && h < 6 ? `${h} giờ ${mi} phút` : `${h} giờ`;
+  return `${mi} phút`;
+}
+const clip = (t: string, n: number) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > n ? `${x.slice(0, n - 1).trimEnd()}…` : x; };
+/** Tin nhắc việc qua Zalo (văn bản thuần): tiêu đề nổi bật, thông tin chính, thời hạn, người liên quan, liên kết. Dòng nào không có dữ liệu thì bỏ. */
+export function reminderText(i: ReminderInfo, baseUrl: string, path: string): string {
+  const over = i.kind === 'overdue', line = '━━━━━━━━━━━━━━━';
+  const head = over ? '🚨 CÔNG VIỆC ĐÃ QUÁ HẠN' : '⏰ CÔNG VIỆC SẮP ĐẾN HẠN';
+  const when = over ? `đã quá hạn ${humanDuration(i.minutesLeft)}` : `còn khoảng ${humanDuration(i.minutesLeft)}`;
+  const meta = [i.priority && `🔥 Ưu tiên: ${i.priority}`, i.type && `🏷 Loại: ${i.type}`].filter(Boolean).join('   ');
+  const state = [i.status && `📊 Trạng thái: ${i.status}`, typeof i.progress === 'number' ? `Tiến độ ${i.progress}%` : ''].filter(Boolean).join(' · ');
+  const rows = [
+    head, line, `📌 ${i.code} – ${i.title}`, meta, state, line,
+    i.startText ? `🗓 Bắt đầu: ${i.startText}` : '', `⏳ Deadline: ${i.deadlineText} (${when})`,
+    `👤 Người thực hiện: ${i.ownerName}`, i.assignerName ? `🧑‍💼 Người giao: ${i.assignerName}` : '',
+    i.collaborators?.length ? `👥 Phối hợp: ${i.collaborators.slice(0, 5).join(', ')}${i.collaborators.length > 5 ? ` +${i.collaborators.length - 5}` : ''}` : '',
+    i.customer ? `🏢 Khách hàng: ${i.customer}` : '', i.checklist && i.checklist.total > 0 ? `✅ Checklist: ${i.checklist.done}/${i.checklist.total} mục` : '',
+    i.description?.trim() ? `📝 ${clip(i.description, 140)}` : '', baseUrl ? `${line}\n🔗 Mở công việc: ${baseUrl}${path}` : '',
+  ];
+  return rows.filter(Boolean).join('\n').slice(0, 2000);
 }
