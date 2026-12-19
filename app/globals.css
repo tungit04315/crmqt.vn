@@ -242,3 +242,16 @@ body { overflow-wrap: break-word; }
 .doc-body table[data-tstyle='plain'] th { background: transparent; }
 .doc-body table[data-banded='true'] tr:nth-child(even) td { background: var(--tl); }
 .doc-body table[data-firstcol='true'] td:first-child { font-weight: 600; background: var(--tl); color: var(--ta); }
+/* ===== Ảnh trong tài liệu: căn lề + chú thích ===== */
+.doc-body figure[data-img] { margin: .8em 0; max-width: 100%; }
+.doc-body figure[data-img] img { display: block; max-width: 100%; height: auto; }
+.doc-body figure[data-align='center'] { text-align: center; }
+.doc-body figure[data-align='center'] img { margin-inline: auto; }
+.doc-body figure[data-align='right'] img { margin-left: auto; }
+.doc-body figure[data-align='left'], .doc-body figure[data-align='right'] { max-width: 50%; }
+.doc-body figure[data-align='left'] { float: left; margin-right: 1.1em; }
+.doc-body figure[data-align='right'] { float: right; margin-left: 1.1em; }
+.doc-body figure[data-img] figcaption { margin-top: .4em; font-size: .85em; font-style: italic; color: #64748b; text-align: center; }
+.doc-body::after { content: ''; display: block; clear: both; }
+@media (max-width: 639px) { .doc-body figure[data-align='left'], .doc-body figure[data-align='right'] { float: none; max-width: 100%; margin-inline: 0; } }
+.doc-body figure.ProseMirror-selectednode img { outline: 3px solid #3b82f6; outline-offset: 2px; }

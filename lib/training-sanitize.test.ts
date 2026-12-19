@@ -81,4 +81,12 @@ describe('parseDocInput & quyền', () => {
       const o = sanitizeHtml('<table data-tstyle="x&quot; onclick=&quot;alert(1)"><tr><td>a</td></tr></table>'); assert.doesNotMatch(o, /onclick/i);
     });
   });
+
+  describe('ảnh có căn lề và chú thích', () => {
+    it('giữ figure/figcaption và thuộc tính hợp lệ', () => {
+      const o = sanitizeHtml('<figure data-img="1" data-align="center"><img src="data:image/webp;base64,AAAA" width="300" height="200" alt="a"><figcaption>Chú thích</figcaption></figure>');
+      assert.match(o, /<figure data-img="1" data-align="center">/); assert.match(o, /width="300"/); assert.match(o, /<figcaption>Chú thích<\/figcaption>/);
+    });
+    it('chặn chú thích chứa mã', () => { assert.doesNotMatch(sanitizeHtml('<figure><figcaption><script>x</script><b onclick="1">t</b></figcaption></figure>'), /script|onclick/i); });
+  });
 });

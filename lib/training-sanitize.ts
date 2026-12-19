@@ -3,12 +3,12 @@
 
 const VOID = new Set(['br', 'hr', 'img', 'input', 'col']);
 const ALLOWED = new Set(['p', 'br', 'hr', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'sub', 'sup', 'mark', 'code', 'pre', 'blockquote',
-  'ul', 'ol', 'li', 'a', 'img', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'colgroup', 'col', 'label', 'input', 'iframe']);
+  'ul', 'ol', 'li', 'a', 'img', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'colgroup', 'col', 'label', 'input', 'iframe', 'figure', 'figcaption']);
 /** Bỏ luôn cả nội dung bên trong */
 const DROP = new Set(['script', 'style', 'noscript', 'template', 'object', 'embed', 'svg', 'math', 'textarea', 'select', 'button', 'form', 'title', 'head', 'iframe', 'frame', 'frameset', 'applet']);
 
 const STYLE_PROPS = new Set(['color', 'background-color', 'text-align', 'font-size', 'font-family', 'line-height', 'margin-left', 'padding-left', 'text-indent', 'width', 'min-width', 'height', 'vertical-align', 'font-weight', 'font-style', 'text-decoration']);
-const DATA_ATTRS = new Set(['data-type', 'data-checked', 'data-color', 'data-youtube-video', 'data-embed-frame', 'data-colwidth', 'data-tstyle', 'data-taccent', 'data-banded', 'data-firstcol']);
+const DATA_ATTRS = new Set(['data-type', 'data-checked', 'data-color', 'data-youtube-video', 'data-embed-frame', 'data-colwidth', 'data-tstyle', 'data-taccent', 'data-banded', 'data-firstcol', 'data-img', 'data-align']);
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 export function decodeEntities(s: string): string {

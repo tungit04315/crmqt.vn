@@ -17,18 +17,18 @@ import Table from '@tiptap/extension-table';
 import TableRow from '@tiptap/extension-table-row';
 import TableHeader from '@tiptap/extension-table-header';
 import TableCell from '@tiptap/extension-table-cell';
-import Image from '@tiptap/extension-image';
 import Youtube from '@tiptap/extension-youtube';
 import { EmbedFrame } from './EmbedFrame';
 import EmbedDialog from './EmbedDialog';
-import ImageDialog from './ImageDialog';
+import ImageDialog, { type ImageAttrs } from './ImageDialog';
+import { ImageX } from './ImageX';
 import { TableStyle, type TableLook } from './TableStyle';
 import TableDialog from './TableDialog';
 import Placeholder from '@tiptap/extension-placeholder';
 import CharacterCount from '@tiptap/extension-character-count';
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Code, Columns2, Eraser, FileCode2, Highlighter, ImagePlus, Indent, Italic, Link2, Link2Off, List, ListChecks, ListOrdered, Maximize2, Minimize2,
-  Minus, Outdent, PaintBucket, Palette, Quote, Redo2, Rows2, Strikethrough, Subscript as SubIcon, Superscript as SupIcon, Table2, Trash2, Underline as UnderlineIcon, Undo2, Video, Merge, Split, PanelTop, Loader2,
+  Minus, Outdent, SlidersHorizontal, PaintBucket, Palette, Quote, Redo2, Rows2, Strikethrough, Subscript as SubIcon, Superscript as SupIcon, Table2, Trash2, Underline as UnderlineIcon, Undo2, Video, Merge, Split, PanelTop, Loader2,
 } from 'lucide-react';
 import { notify, promptDialog } from '@/components/ui/notify';
 import { compressImage } from '@/lib/image-webp';
@@ -58,7 +58,7 @@ function Palette_({ title, icon, current, onPick, onClear }: { title: string; ic
         <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => { onClear(); setOpen(false); }} className="rounded-md px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Bỏ màu</button></div></div>}</div>);
 }
 
-function Toolbar({ editor, onImageDialog, onEmbedDialog, onTableDialog, full, onFull }: { editor: Editor; onImageDialog: () => void; onEmbedDialog: () => void; onTableDialog: () => void; full: boolean; onFull: () => void }) {
+function Toolbar({ editor, onImageDialog, onImageEdit, onEmbedDialog, onTableDialog, full, onFull }: { editor: Editor; onImageDialog: () => void; onImageEdit: () => void; onEmbedDialog: () => void; onTableDialog: () => void; full: boolean; onFull: () => void }) {
   const c = () => editor.chain().focus();
   const ts = editor.getAttributes('textStyle') as { color?: string; fontFamily?: string; fontSize?: string }, hl = (editor.getAttributes('highlight') as { color?: string }).color;
   const level = ([1, 2, 3, 4] as const).find(l => editor.isActive('heading', { level: l })), blockAttr = (editor.getAttributes('heading').lineHeight ?? editor.getAttributes('paragraph').lineHeight ?? '') as string;
@@ -110,6 +110,7 @@ function Toolbar({ editor, onImageDialog, onEmbedDialog, onTableDialog, full, on
       <Btn title="Chèn / sửa liên kết" active={editor.isActive('link')} onClick={setLink}><Link2 size={16} /></Btn>
       <Btn title="Gỡ liên kết" disabled={!editor.isActive('link')} onClick={() => c().extendMarkRange('link').unsetLink().run()}><Link2Off size={16} /></Btn>
       <Btn title="Chèn ảnh (tự nén WebP)" onClick={onImageDialog}><ImagePlus size={16} /></Btn>
+      {editor.isActive('image') && <Btn title="Thuộc tính ảnh (kích thước, căn lề, chú thích)" active onClick={onImageEdit}><SlidersHorizontal size={16} /></Btn>}
       <Btn title="Chèn bảng 3×3" onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table2 size={16} /></Btn>
       <Btn title="Chèn video / khung nhúng (YouTube, Google Maps, Docs…)" onClick={onEmbedDialog}><Video size={16} /></Btn><Sep />
       <Btn title={full ? 'Thu nhỏ' : 'Toàn màn hình'} active={full} onClick={onFull}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</Btn>
@@ -130,9 +131,14 @@ function Toolbar({ editor, onImageDialog, onEmbedDialog, onTableDialog, full, on
   </div>);
 }
 
+function readImg(ed: Editor): ImageAttrs | null {
+  if (!ed.isActive('image')) return null; const a = ed.getAttributes('image') as Partial<ImageAttrs>;
+  return a.src ? { src: a.src, alt: a.alt ?? '', width: a.width ?? null, height: a.height ?? null, align: a.align ?? 'none', caption: a.caption ?? '' } : null;
+}
+
 /** Trình soạn thảo kiểu Word (Tiptap): 40+ công cụ, ảnh tự nén WebP. Không điều khiển từ ngoài: `initialHtml` chỉ dùng khi khởi tạo. */
 export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt đầu soạn nội dung tài liệu…' }: { initialHtml: string; onChange: (html: string) => void; placeholder?: string }) {
-  const [busy, setBusy] = useState(false), [imgOpen, setImgOpen] = useState(false), [embedOpen, setEmbedOpen] = useState(false), [tableOpen, setTableOpen] = useState(false), [full, setFull] = useState(false), editorRef = useRef<Editor | null>(null);
+  const [busy, setBusy] = useState(false), [imgOpen, setImgOpen] = useState(false), [embedOpen, setEmbedOpen] = useState(false), [tableOpen, setTableOpen] = useState(false), [imgEdit, setImgEdit] = useState<ImageAttrs | null>(null), [full, setFull] = useState(false), editorRef = useRef<Editor | null>(null);
   async function addImages(files: FileList | File[] | null, at?: number) {
     const ed = editorRef.current; if (!ed || !files) return; const list = Array.from(files).filter(f => f.type.startsWith('image/')); if (!list.length) return;
     setBusy(true);
@@ -150,12 +156,13 @@ export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }), Underline, Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }), TextStyle, Color, FontFamily, Highlight.configure({ multicolor: true }), Subscript, Superscript, DocStyle,
-      TaskList, TaskItem.configure({ nested: true }), Table.configure({ resizable: true }), TableRow, TableHeader, TableCell, Image.configure({ allowBase64: true }),
+      TaskList, TaskItem.configure({ nested: true }), Table.configure({ resizable: true }), TableRow, TableHeader, TableCell, ImageX.configure({ allowBase64: true }),
       Youtube.configure({ nocookie: true, width: 640, height: 360 }), EmbedFrame, TableStyle, Placeholder.configure({ placeholder }), CharacterCount,
     ],
     content: initialHtml,
     editorProps: {
       attributes: { class: 'doc-body ProseMirror min-h-[320px] px-4 py-3 outline-none', 'aria-label': 'Nội dung tài liệu' },
+      handleDoubleClickOn: (_v, _p, node) => { if (node.type.name !== 'image') return false; const ed = editorRef.current; if (ed) setImgEdit(readImg(ed)); return true; },
       handlePaste: (_v, e) => { const fs = Array.from(e.clipboardData?.files ?? []).filter(f => f.type.startsWith('image/')); if (!fs.length) return false; void addImages(fs); return true; },
       handleDrop: (v, e) => { const fs = Array.from(e.dataTransfer?.files ?? []).filter(f => f.type.startsWith('image/')); if (!fs.length) return false; const pos = v.posAtCoords({ left: e.clientX, top: e.clientY })?.pos; void addImages(fs, pos); return true; },
     },
@@ -166,11 +173,12 @@ export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt
   if (!editor) return <div className="grid h-72 place-items-center rounded-xl border border-slate-200 bg-white text-sm text-slate-500"><Loader2 size={18} className="mr-2 inline animate-spin" />Đang tải trình soạn thảo…</div>;
   const words = (editor.storage.characterCount as { words: () => number; characters: () => number }), kb = Math.round(editor.getHTML().length / 1024);
   return (<div className={`flex flex-col overflow-hidden border border-slate-200 bg-white ${full ? 'fixed inset-0 z-[45] rounded-none' : 'rounded-xl shadow-sm'}`}>
-    <Toolbar editor={editor} onImageDialog={() => setImgOpen(true)} onEmbedDialog={() => setEmbedOpen(true)} onTableDialog={() => setTableOpen(true)} full={full} onFull={() => setFull(f => !f)} />
+    <Toolbar editor={editor} onImageDialog={() => setImgOpen(true)} onImageEdit={() => setImgEdit(readImg(editor))} onEmbedDialog={() => setEmbedOpen(true)} onTableDialog={() => setTableOpen(true)} full={full} onFull={() => setFull(f => !f)} />
     <div className={`${full ? 'flex-1' : 'max-h-[70vh]'} overflow-y-auto`}><EditorContent editor={editor} /></div>
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500"><span>{words.words().toLocaleString('vi-VN')} từ · {words.characters().toLocaleString('vi-VN')} ký tự</span>
       <span className={kb > 700 ? 'font-semibold text-amber-600' : ''}>Dung lượng: {kb.toLocaleString('vi-VN')} / {Math.round(MAX_HTML / 1024)} KB</span></div>
-    {imgOpen && <ImageDialog onClose={() => setImgOpen(false)} onInsert={imgs => { const ch = editor.chain().focus(); for (const im of imgs) ch.setImage({ src: im.dataUrl, alt: im.alt }); ch.run(); if (editor.getHTML().length > MAX_HTML * 0.85) notify.warning('Nội dung sắp chạm giới hạn dung lượng (khoảng 900 KB). Nên giảm bớt ảnh.', 'Dung lượng', 5000); }} />}
+    {imgOpen && <ImageDialog onClose={() => setImgOpen(false)} onInsert={imgs => { const ch = editor.chain().focus(); for (const im of imgs) ch.insertContent({ type: 'image', attrs: im }); ch.run(); if (editor.getHTML().length > MAX_HTML * 0.85) notify.warning('Nội dung sắp chạm giới hạn dung lượng (khoảng 900 KB). Nên giảm bớt ảnh.', 'Dung lượng', 5000); }} />}
+    {imgEdit && <ImageDialog edit={imgEdit} onClose={() => setImgEdit(null)} onInsert={() => undefined} onUpdate={a => { editor.chain().focus().updateAttributes('image', a).run(); }} />}
     {embedOpen && <EmbedDialog onClose={() => setEmbedOpen(false)} onInsert={r => { const ch = editor.chain().focus(); if (r.kind === 'youtube') ch.setYoutubeVideo({ src: r.src }).run(); else ch.setEmbedFrame({ src: r.src, height: r.height }).run(); }} />}
     {tableOpen && <TableDialog initial={{ tstyle: 'grid', taccent: 'blue', banded: false, firstcol: false, ...(editor.getAttributes('table') as Partial<TableLook>) }} canShade={editor.isActive('table')} onClose={() => setTableOpen(false)} onApply={l => editor.chain().focus().setTableLook(l).run()} onShade={c => editor.chain().focus().setCellBg(c).run()} />}
   </div>);
