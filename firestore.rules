@@ -138,6 +138,8 @@ service cloud.firestore {
     match /emailLogs/{id} { allow read, write: if false; match /{sub=**} { allow read, write: if false; } }
     match /contractSettings/{id} { allow read, write: if false; }
     // Tài liệu đào tạo: toàn bộ qua API (Admin SDK)
+    match /trainingReads/{id} { allow read, write: if false; }
+    match /trainingDocs/{id}/history/{h} { allow read, write: if false; }
     match /trainingDocs/{id} { allow read, write: if false; }
     match /trainingCategories/{id} { allow read, write: if false; }
     match /contractVersions/{id} { allow read, write: if false; }

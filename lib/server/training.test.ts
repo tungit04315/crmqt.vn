@@ -71,3 +71,38 @@ describe('tài liệu', () => {
     assert.deepEqual(await q({ mine: true }, sales2), ['Bảng giá']); assert.equal((await q({ cat: 'khac' })).length, 0);
   });
 });
+
+describe('đợt 2: lịch sử, ghim, đã đọc', () => {
+  it('mỗi lần sửa lưu bản cũ vào lịch sử; xem được bản cũ; khôi phục tạo phiên bản mới, giữ lịch sử', async () => {
+    const id = (await T.createTrainingDoc(sales, docIn(cat, { title: 'Bản 1', html: '<p>Nội dung 1</p>' }))).id;
+    await T.updateTrainingDoc(sales2, id, { ...docIn(cat), title: 'Bản 2', html: '<p>Nội dung 2</p>', version: 1 }); await T.updateTrainingDoc(sales, id, { ...docIn(cat), title: 'Bản 3', html: '<p>Nội dung 3</p>', version: 2 });
+    const h = await T.listTrainingHistory(sales, id); assert.deepEqual(h.items.map(x => [x.version, x.title, x.savedByName]), [[2, 'Bản 2', 'Tên sales2'], [1, 'Bản 1', 'Tên sales1']]); assert.equal(h.current, 3);
+    assert.equal((await T.getTrainingHistoryVersion(sales, id, 1)).html, '<p>Nội dung 1</p>'); await fails(T.getTrainingHistoryVersion(sales, id, 9), 404); await fails(T.listTrainingHistory(other, id), 404);
+    await T.restoreTrainingVersion(sales2, id, 1, { version: 3 }); const d = await T.getTrainingDoc(sales, id);
+    assert.deepEqual([d.title, d.html, d.version], ['Bản 1', '<p>Nội dung 1</p>', 4]); assert.equal((await T.listTrainingHistory(sales, id)).items.length, 3);
+    await fails(T.restoreTrainingVersion(sales, id, 1, { version: 3 }), 409, 'conflict'); await fails(T.restoreTrainingVersion(sales, id, 1, {}), 400);
+  });
+  it('khôi phục tài liệu khóa: chỉ Quản trị viên/Giám đốc; giữ nguyên trạng thái khóa', async () => {
+    const id = (await T.createTrainingDoc(dir, docIn(cat, { locked: true, html: '<p>A</p>' }))).id; await T.updateTrainingDoc(dir, id, { ...docIn(cat), locked: true, html: '<p>B</p>', version: 1 });
+    await fails(T.restoreTrainingVersion(sales, id, 1, { version: 2 }), 403); await T.restoreTrainingVersion(dir, id, 1, { version: 2 }); const d = await T.getTrainingDoc(sales, id); assert.deepEqual([d.html, d.locked], ['<p>A</p>', true]);
+  });
+  it('ghim: chỉ Quản trị viên/Giám đốc, chỉ tài liệu đã xuất bản; tài liệu ghim lên đầu danh sách', async () => {
+    const a = (await T.createTrainingDoc(sales, docIn(cat, { title: 'A' }))).id, b = (await T.createTrainingDoc(sales, docIn(cat, { title: 'B' }))).id, dr = (await T.createTrainingDoc(dir, docIn(cat, { status: 'draft' }))).id;
+    await fails(T.pinTrainingDoc(sales, a, { pinned: true }), 403); await fails(T.pinTrainingDoc(dir, dr, { pinned: true }), 409, 'draft');
+    await T.pinTrainingDoc(dir, a, { pinned: true }); assert.equal((await T.listTraining(sales)).items[0].id, a); assert.equal((await T.getTrainingDoc(sales2, a)).pinned, true);
+    await T.pinTrainingDoc(dir, a, { pinned: false }); assert.equal((await T.listTraining(sales)).items.some(i => i.pinned), false); void b;
+  });
+  it('đã đọc: chưa đọc → đã đọc → “đã cập nhật” khi có bản mới; tác giả và bản nháp luôn tính là đã đọc', async () => {
+    const id = (await T.createTrainingDoc(sales, docIn(cat))).id, st = async (c: Ctx) => (await T.listTraining(c)).items.find(i => i.id === id)!.read;
+    assert.deepEqual([await st(sales), await st(sales2)], ['read', 'unread']); await T.markTrainingRead(sales2, id); assert.equal(await st(sales2), 'read'); assert.equal((await T.getTrainingDoc(sales2, id)).read, 'read');
+    await T.updateTrainingDoc(sales, id, { ...docIn(cat), version: 1 }); assert.equal(await st(sales2), 'updated'); await T.markTrainingRead(sales2, id); assert.equal(await st(sales2), 'read');
+    const dr = (await T.createTrainingDoc(sales, docIn(cat, { status: 'draft' }))).id; await T.markTrainingRead(sales, dr); assert.equal(fake.docsIn('trainingReads').length, 1); // bản nháp không ghi nhận lượt đọc
+  });
+  it('người đã đọc / chưa đọc: chỉ Quản trị viên/Giám đốc xem; chưa đọc = nhân viên đang hoạt động chưa đọc bản hiện tại (trừ tác giả)', async () => {
+    for (const [u, name, status] of [['sales1', 'An', 'active'], ['sales2', 'Bình', 'active'], ['acc1', 'Cúc', 'active'], ['gone', 'Dũng', 'disabled']]) fake.data.set(`users/${u}`, { organizationId: 'org1', displayName: name, status });
+    const id = (await T.createTrainingDoc(sales, docIn(cat))).id; await T.markTrainingRead(sales2, id);
+    await fails(T.trainingReaders(sales, id), 403); let r = await T.trainingReaders(dir, id);
+    assert.deepEqual(r.readers.map(x => [x.name, x.current]), [['Tên sales2', true]]); assert.deepEqual(r.pending.map(x => x.name), ['Cúc']);
+    await T.updateTrainingDoc(sales, id, { ...docIn(cat), version: 1 }); r = await T.trainingReaders(dir, id); assert.deepEqual(r.readers.map(x => x.current), [false]); assert.deepEqual(r.pending.map(x => x.name), ['Bình', 'Cúc']);
+  });
+});

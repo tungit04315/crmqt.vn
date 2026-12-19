@@ -20,6 +20,9 @@ export const tcan = {
   edit: (a: TActor, d: TOwned) => tcan.view(a, d) && (!d.locked || isLockRole(a.role)),
   remove: (a: TActor, d: TOwned) => isLockRole(a.role) || (d.authorUid === a.uid && !d.locked),
   lock: (a: TActor) => isLockRole(a.role),
+  /** Ghim đầu danh sách và xem ai đã đọc: Quản trị viên/Giám đốc. */
+  pin: (a: TActor) => isLockRole(a.role),
+  seeReaders: (a: TActor) => isLockRole(a.role),
   manageCategory: (a: TActor) => isLockRole(a.role),
 };
 
@@ -51,6 +54,9 @@ export function parseCategoryName(raw: unknown): R<string> {
 export const foldVi = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 export const searchTextOf = (d: { title: string; summary: string; tags: string[]; html: string }) => foldVi(`${d.title} ${d.summary} ${d.tags.join(' ')} ${htmlToText(d.html)}`).replace(/\s+/g, ' ').trim().slice(0, 30_000);
 
+export type ReadState = 'read' | 'unread' | 'updated';
+export interface HistoryItemDto { version: number; title: string; status: DocStatus; savedByName: string; savedAt: string | null }
+export interface ReaderDto { uid: string; name: string; version: number; readAt: string | null; current: boolean }
 export interface CategoryDto { id: string; name: string; order: number; count: number }
-export interface DocListDto { id: string; title: string; summary: string; categoryId: string; categoryName: string; tags: string[]; status: DocStatus; locked: boolean; authorUid: string; authorName: string; updatedAt: string | null; updatedByName: string; can: { edit: boolean; remove: boolean } }
+export interface DocListDto { id: string; title: string; summary: string; categoryId: string; categoryName: string; tags: string[]; status: DocStatus; locked: boolean; pinned: boolean; read: ReadState; authorUid: string; authorName: string; updatedAt: string | null; updatedByName: string; can: { edit: boolean; remove: boolean; pin: boolean; readers: boolean } }
 export interface DocDetailDto extends DocListDto { html: string; version: number; createdAt: string | null }
