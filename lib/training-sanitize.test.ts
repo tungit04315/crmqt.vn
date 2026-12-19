@@ -71,4 +71,14 @@ describe('parseDocInput & quyền', () => {
     assert.equal(tcan.lock(sales), false); assert.equal(tcan.manageCategory(dir), true);
   });
   it('searchTextOf: không dấu, gồm tiêu đề + nội dung + thẻ', () => assert.match(searchTextOf({ title: 'Kịch bản Đầu tiên', summary: '', tags: ['Gọi điện'], html: '<p>Chào anh</p>' }), /kich ban dau tien goi dien chao anh/));
+
+  describe('kiểu bảng', () => {
+    it('giữ thuộc tính kiểu bảng hợp lệ và màu nền ô', () => {
+      const o = sanitizeHtml('<table data-tstyle="header" data-taccent="green" data-banded="true"><tr><td style="background-color: #fee2e2">a</td></tr></table>');
+      assert.match(o, /data-tstyle="header"/); assert.match(o, /data-taccent="green"/); assert.match(o, /data-banded="true"/); assert.match(o, /background-color: #fee2e2/);
+    });
+    it('chặn giá trị chèn mã trong data-tstyle', () => {
+      const o = sanitizeHtml('<table data-tstyle="x&quot; onclick=&quot;alert(1)"><tr><td>a</td></tr></table>'); assert.doesNotMatch(o, /onclick/i);
+    });
+  });
 });

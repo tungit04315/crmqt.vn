@@ -222,3 +222,23 @@ body { overflow-wrap: break-word; }
 .doc-body pre::before { content: '</>  MÃ CODE'; display: block; margin: 0 -1em .75em; padding: .45em 1em; font: 600 11px/1.4 ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; color: #94a3b8; background: #0f172a; border-bottom: 1px solid #334155; }
 .doc-body :not(pre) > code { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; border-radius: .35rem; padding: .1em .4em; font-size: .9em; }
 @media print { .doc-body pre { border-color: #999; } .doc-body div[data-embed-frame] { display: none; } }
+/* ===== Kiểu bảng (hộp thoại "Thiết kế bảng") ===== */
+.doc-body table { --ta: #2563eb; --tl: #eff6ff; --tb: #cbd5e1; }
+.doc-body table[data-taccent='green'] { --ta: #059669; --tl: #ecfdf5; }
+.doc-body table[data-taccent='orange'] { --ta: #ea580c; --tl: #fff7ed; }
+.doc-body table[data-taccent='red'] { --ta: #dc2626; --tl: #fef2f2; }
+.doc-body table[data-taccent='purple'] { --ta: #7c3aed; --tl: #f5f3ff; }
+.doc-body table[data-taccent='slate'] { --ta: #334155; --tl: #f1f5f9; }
+.doc-body table[data-tstyle='header'] th { background: var(--ta); color: #fff; border-color: var(--ta); }
+.doc-body table[data-tstyle='header'] td { border-color: var(--tb); }
+.doc-body table[data-tstyle='lines'] td, .doc-body table[data-tstyle='lines'] th { border: 0; border-bottom: 1px solid var(--tb); }
+.doc-body table[data-tstyle='lines'] th { background: transparent; border-bottom: 2px solid var(--ta); color: var(--ta); }
+.doc-body table[data-tstyle='minimal'] td, .doc-body table[data-tstyle='minimal'] th { border: 0; }
+.doc-body table[data-tstyle='minimal'] th { background: transparent; border-bottom: 2px solid var(--ta); }
+.doc-body table[data-tstyle='bold'] { border: 2px solid var(--ta); }
+.doc-body table[data-tstyle='bold'] td, .doc-body table[data-tstyle='bold'] th { border: 1px solid var(--ta); }
+.doc-body table[data-tstyle='bold'] th { background: var(--tl); color: var(--ta); }
+.doc-body table[data-tstyle='plain'] td, .doc-body table[data-tstyle='plain'] th { border: 0; }
+.doc-body table[data-tstyle='plain'] th { background: transparent; }
+.doc-body table[data-banded='true'] tr:nth-child(even) td { background: var(--tl); }
+.doc-body table[data-firstcol='true'] td:first-child { font-weight: 600; background: var(--tl); color: var(--ta); }
