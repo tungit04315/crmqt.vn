@@ -137,6 +137,9 @@ service cloud.firestore {
     match /reportAuditLogs/{id} { allow read, write: if false; } // nhật ký xuất báo cáo: chỉ ghi/đọc qua máy chủ
     match /emailLogs/{id} { allow read, write: if false; match /{sub=**} { allow read, write: if false; } }
     match /contractSettings/{id} { allow read, write: if false; }
+    // Tài liệu đào tạo: toàn bộ qua API (Admin SDK)
+    match /trainingDocs/{id} { allow read, write: if false; }
+    match /trainingCategories/{id} { allow read, write: if false; }
     match /contractVersions/{id} { allow read, write: if false; }
     match /contractAppendices/{id} { allow read, write: if false; }
     match /contractRecords/{id} { allow read, write: if false; }
