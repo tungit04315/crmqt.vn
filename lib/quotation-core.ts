@@ -17,15 +17,16 @@ const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(`
 export const effectiveStatus = (status: QStatus, validUntil: string, today: string): QEffective => (status === 'sent' && validUntil < today ? 'expired' : status);
 
 // ---------------- Tính tiền (số nguyên, làm tròn half-up từng dòng) ----------------
-export interface ItemInput { productId: string | null; name: string; description: string; unit: string; quantity: number; unitPrice: number; discountPercent: number; taxRate: number }
+export interface ItemInput { productId: string | null; name: string; description: string; unit: string; quantity: number; unitPrice: number; discountPercent: number; taxRate: number;
+  /** Chiết khấu theo số tiền (VND) từ chính sách chiết khấu; nếu > 0 thì thay cho `discountPercent`. */ discountAmount?: number; /** Mã chính sách đã áp (ví dụ “CK001”), chỉ để truy vết. */ policyCode?: string }
 export interface ItemComputed extends ItemInput { gross: number; discount: number; net: number; tax: number; total: number }
 export interface Totals { subtotal: number; discountTotal: number; netTotal: number; taxTotal: number; grandTotal: number; taxBreakdown: { rate: number; base: number; tax: number }[] }
 const B = (n: number) => BigInt(n);
 const divRound = (a: bigint, d: bigint) => (a * B(2) + d) / (B(2) * d); // half-up, a >= 0
 /** quantity và discountPercent tối đa 2 chữ số thập phân; unitPrice là số nguyên VND */
-export function computeLine(l: Pick<ItemInput, 'quantity' | 'unitPrice' | 'discountPercent' | 'taxRate'>) {
+export function computeLine(l: Pick<ItemInput, 'quantity' | 'unitPrice' | 'discountPercent' | 'taxRate' | 'discountAmount'>) {
   const gross = divRound(B(Math.round(l.quantity * 100)) * B(l.unitPrice), B(100));
-  const discount = divRound(gross * B(Math.round(l.discountPercent * 100)), B(10000));
+  const amt = B(Math.max(0, Math.round(l.discountAmount ?? 0))), discount = amt > B(0) ? (amt < gross ? amt : gross) : divRound(gross * B(Math.round(l.discountPercent * 100)), B(10000));
   const net = gross - discount, tax = divRound(net * B(l.taxRate), B(100));
   return { gross: Number(gross), discount: Number(discount), net: Number(net), tax: Number(tax), total: Number(net + tax) };
 }
@@ -69,7 +70,11 @@ export function parseQuotation(raw: unknown, today: string): R<QuoteInput> {
     if (typeof p !== 'number' || !Number.isSafeInteger(p) || p < 0 || p > LIMITS.maxUnitPrice) return { ok: false, error: `${at}đơn giá phải là số nguyên VND từ 0 đến ${LIMITS.maxUnitPrice.toLocaleString('vi-VN')}.` };
     if (typeof d !== 'number' || !Number.isFinite(d) || d < 0 || d > 100 || !dec2(d)) return { ok: false, error: `${at}chiết khấu phải từ 0 đến 100% (tối đa 2 chữ số thập phân).` };
     if (typeof t !== 'number' || !TAX_RATES.includes(t)) return { ok: false, error: `${at}thuế suất phải là ${TAX_RATES.join(', ')}%.` };
-    const item = { productId: idOrNull(it.productId), name, description, unit, quantity: q, unitPrice: p, discountPercent: d, taxRate: t };
+    const da = it.discountAmount ?? 0, pc = typeof it.policyCode === 'string' ? it.policyCode.trim() : '';
+    if (typeof da !== 'number' || !Number.isSafeInteger(da) || da < 0) return { ok: false, error: `${at}số tiền chiết khấu không hợp lệ.` };
+    if (pc.length > 80 || /[<>]/.test(pc)) return { ok: false, error: `${at}mã chính sách chiết khấu không hợp lệ.` };
+    const item: ItemInput = { productId: idOrNull(it.productId), name, description, unit, quantity: q, unitPrice: p, discountPercent: da > 0 ? 0 : d, taxRate: t, ...(da > 0 ? { discountAmount: da } : {}), ...(pc ? { policyCode: pc } : {}) };
+    if (da > computeLine({ ...item, discountAmount: 0 }).gross) return { ok: false, error: `${at}chiết khấu vượt quá thành tiền của dòng.` };
     if (computeLine(item).gross > LIMITS.maxLine) return { ok: false, error: `${at}giá trị dòng vượt giới hạn cho phép.` };
     items.push(item);
   }
@@ -121,7 +126,7 @@ export const qcan = {
 
 // ---------------- So sánh thay đổi để ghi lịch sử ----------------
 export interface QSnap extends Omit<QuoteInput, 'items'> { items: ItemInput[]; grandTotal: number }
-const itemKey = (i: ItemInput) => [i.productId, i.name, i.description, i.unit, i.quantity, i.unitPrice, i.discountPercent, i.taxRate].join('|');
+const itemKey = (i: ItemInput) => [i.productId, i.name, i.description, i.unit, i.quantity, i.unitPrice, i.discountPercent, i.discountAmount ?? 0, i.taxRate].join('|');
 export function diffQuotation(a: QSnap, b: QSnap, names: { customer: [string, string]; opportunity: [string, string]; contact: [string, string] }): Change[] {
   const out: Change[] = [], add = (field: string, label: string, from: string, to: string) => out.push({ field, label, from, to });
   if (a.title !== b.title) add('title', 'Tiêu đề', a.title, b.title);

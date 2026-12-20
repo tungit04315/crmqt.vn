@@ -3,7 +3,7 @@ import { notify } from '@/components/ui/notify';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LucideIcon } from 'lucide-react';
-import { ArrowDown, ArrowUp, CalendarClock, Loader2, Package, Plus, ReceiptText, ScrollText, Trash2, UserRound } from 'lucide-react';
+import { ArrowDown, ArrowUp, BadgePercent, CalendarClock, Loader2, Package, Plus, ReceiptText, ScrollText, ShieldAlert, Trash2, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, ApiError } from '@/lib/api';
 import { listContacts } from '@/lib/contacts';
@@ -12,16 +12,19 @@ import { formatVnd, STATUS_LABEL } from '@/lib/opportunity-core';
 import type { Contact } from '@/types/lead';
 import type { OpportunityDetail, OpportunityDto } from '@/types/opportunity';
 import type { ProductDto, QuotationDetail } from '@/types/quotation';
+import type { EvaluateOut } from '@/types/pricing';
+import { discountBp, discountLimitBp } from '@/lib/pricing-core';
 import CustomerPicker from '@/components/opportunities/CustomerPicker';
 import { today } from '@/components/opportunities/ui';
 import ProductPicker from './ProductPicker';
 
-interface Row { key: string; productId: string | null; name: string; description: string; unit: string; quantity: string; unitPrice: string; discount: string; taxRate: number }
+interface Row { key: string; productId: string | null; name: string; description: string; unit: string; quantity: string; unitPrice: string; discount: string; taxRate: number; discountAmount: string; policyCode: string; priceNote: string }
 const uid = () => Math.random().toString(36).slice(2);
 const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-0000`);
-const emptyRow = (): Row => ({ key: uid(), productId: null, name: '', description: '', unit: 'cái', quantity: '1', unitPrice: '', discount: '0', taxRate: 10 });
+const emptyRow = (): Row => ({ key: uid(), productId: null, name: '', description: '', unit: 'cái', quantity: '1', unitPrice: '', discount: '0', taxRate: 10, discountAmount: '0', policyCode: '', priceNote: '' });
 const dec = (s: string) => { const n = Number(s.replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
-const toItem = (r: Row): ItemInput => ({ productId: r.productId, name: r.name.trim(), description: r.description.trim(), unit: r.unit.trim(), quantity: dec(r.quantity), unitPrice: Number(r.unitPrice.replace(/\D/g, '') || 0), discountPercent: Math.min(100, dec(r.discount)), taxRate: r.taxRate });
+const amt = (r: Row) => Number(r.discountAmount.replace(/\D/g, '') || 0);
+const toItem = (r: Row): ItemInput => ({ productId: r.productId, name: r.name.trim(), description: r.description.trim(), unit: r.unit.trim(), quantity: dec(r.quantity), unitPrice: Number(r.unitPrice.replace(/\D/g, '') || 0), discountPercent: amt(r) > 0 ? 0 : Math.min(100, dec(r.discount)), taxRate: r.taxRate, ...(amt(r) > 0 ? { discountAmount: amt(r), policyCode: r.policyCode } : {}) });
 const money = (s: string) => (s ? Number(s).toLocaleString('vi-VN') : '');
 const inp = 'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 const tone = { blue: 'bg-blue-50 text-blue-600', emerald: 'bg-emerald-50 text-emerald-600', amber: 'bg-amber-50 text-amber-600', violet: 'bg-violet-50 text-violet-600', slate: 'bg-slate-100 text-slate-600' };
@@ -37,7 +40,7 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
   const [customerId, setCustomerId] = useState(q?.customerId ?? defaultCustomerId ?? ''); const [opportunityId, setOpportunityId] = useState(q?.opportunityId ?? ''); const [contactId, setContactId] = useState(q?.contactId ?? '');
   const [title, setTitle] = useState(q?.title ?? ''); const [issueDate, setIssueDate] = useState(q?.issueDate ?? today()); const [validUntil, setValidUntil] = useState(q?.validUntil ?? addDays(today(), 30));
   const [paymentTerms, setPaymentTerms] = useState(q?.paymentTerms ?? ''); const [notes, setNotes] = useState(q?.notes ?? '');
-  const [rows, setRows] = useState<Row[]>(() => q ? q.items.map(i => ({ key: uid(), productId: i.productId, name: i.name, description: i.description, unit: i.unit, quantity: String(i.quantity).replace('.', ','), unitPrice: String(i.unitPrice), discount: String(i.discountPercent).replace('.', ','), taxRate: i.taxRate })) : [emptyRow()]);
+  const [rows, setRows] = useState<Row[]>(() => q ? q.items.map(i => ({ key: uid(), productId: i.productId, name: i.name, description: i.description, unit: i.unit, quantity: String(i.quantity).replace('.', ','), unitPrice: String(i.unitPrice), discount: String(i.discountPercent).replace('.', ','), taxRate: i.taxRate, discountAmount: String(i.discountAmount ?? 0), policyCode: i.policyCode ?? '', priceNote: '' })) : [emptyRow()]);
   const [products, setProducts] = useState<ProductDto[] | null>(null); const [opps, setOpps] = useState<OpportunityDto[]>([]); const [contacts, setContacts] = useState<Contact[]>([]);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
 
@@ -49,10 +52,51 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
     listContacts(customerId, profile.organizationId).then(setContacts).catch(() => setContacts([]));
   }, [customerId, profile]);
 
+  const rowsRef = useRef(rows); rowsRef.current = rows;
+  const [pol, setPol] = useState<{ res: EvaluateOut; keys: string[] } | null>(null);
+  /** Giá theo quy tắc xác định giá (bảng giá, giá theo nhóm khách hàng, ưu tiên nhóm) cho khách hàng + ngày lập; quy về giá chưa thuế vì báo giá cộng thuế riêng. */
+  async function autoPrice(list: { key: string; itemId: string }[]) {
+    if (!list.length) return;
+    try {
+      const r = await api<EvaluateOut>('/api/catalog/discounts/evaluate', { method: 'POST', json: { customerId: customerId || undefined, date: issueDate || undefined, lines: list.map(x => ({ itemId: x.itemId, quantity: 1 })) } });
+      setRows(rs => rs.map(row => {
+        const i = list.findIndex(x => x.key === row.key), l = i < 0 ? undefined : r.lines[i]; if (!l || l.error || l.unitPrice === null) return row;
+        const pct = l.taxRateBp === null ? null : Math.round(l.taxRateBp / 100), net = l.priceIncludesTax && l.taxRateBp ? Math.round((l.unitPrice * 10000) / (10000 + l.taxRateBp)) : l.unitPrice;
+        return { ...row, unitPrice: String(net), taxRate: pct !== null && TAX_RATES.includes(pct) ? pct : row.taxRate, priceNote: `${l.priceSourceName || 'Giá niêm yết'}${l.priceIncludesTax ? ' (đã quy về giá chưa thuế)' : ''}`, discountAmount: '0', policyCode: '' };
+      }));
+    } catch { /* không xác định được giá theo chính sách: giữ giá mặc định đã chọn */ }
+  }
+  const firstRun = useRef(true);
+  useEffect(() => { // đổi khách hàng hoặc ngày lập: tính lại giá cho các dòng đang dùng giá tự động (dòng đã sửa tay thì giữ nguyên)
+    if (firstRun.current) { firstRun.current = false; return; }
+    void autoPrice(rowsRef.current.filter(r => r.productId && r.priceNote).map(r => ({ key: r.key, itemId: r.productId! })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customerId, issueDate]);
+  const sig = rows.map(r => `${r.key}:${r.productId ?? ''}:${r.quantity}:${r.unitPrice}`).join('|');
+  useEffect(() => { // xem trước chính sách chiết khấu theo khách hàng, ngày lập và giá hiện tại của các dòng lấy từ danh mục
+    const elig = rows.filter(r => r.productId && dec(r.quantity) >= 1 && Number.isInteger(dec(r.quantity)) && Number(r.unitPrice.replace(/\D/g, '')) > 0).slice(0, 50);
+    if (!elig.length) { setPol(null); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      api<EvaluateOut>('/api/catalog/discounts/evaluate', { method: 'POST', json: { customerId: customerId || undefined, date: issueDate || undefined, lines: elig.map(r => ({ itemId: r.productId, quantity: dec(r.quantity), unitPrice: Number(r.unitPrice.replace(/\D/g, '')) })) } })
+        .then(res => { if (live) setPol({ res, keys: elig.map(r => r.key) }); }).catch(() => { if (live) setPol(null); });
+    }, 600);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, customerId, issueDate]);
+  function applyPolicies() {
+    if (!pol) return;
+    setRows(rs => rs.map(r => {
+      const i = pol.keys.indexOf(r.key); if (i < 0) return r;
+      const d = pol.res.discount.lineDiscounts[i] ?? 0, codes = pol.res.discount.applied.filter(a => a.lineIndexes.includes(i)).map(a => a.code).join(', ');
+      return d > 0 ? { ...r, discountAmount: String(d), policyCode: codes, discount: '0' } : r.policyCode ? { ...r, discountAmount: '0', policyCode: '' } : r;
+    }));
+    notify.success('Đã áp dụng chính sách chiết khấu vào các dòng hàng.', undefined, 2500);
+  }
   const calc = useMemo(() => computeQuotation(rows.map(toItem)), [rows]); // xem trước bằng đúng hàm tính của máy chủ; khi lưu, máy chủ tính lại
   const upd = (k: string, p: Partial<Row>) => setRows(rs => rs.map(r => (r.key === k ? { ...r, ...p } : r)));
   const move = (i: number, j: number) => setRows(rs => { const x = [...rs]; [x[i], x[j]] = [x[j], x[i]]; return x; });
-  const pick = (k: string, p: ProductDto) => upd(k, { productId: p.id, name: p.name, description: p.description, unit: p.unit, unitPrice: String(p.unitPrice), taxRate: p.taxRate });
+  const pick = (k: string, p: ProductDto) => { upd(k, { productId: p.id, name: p.name, description: p.description, unit: p.unit, unitPrice: String(p.unitPrice), taxRate: p.taxRate, discount: '0', discountAmount: '0', policyCode: '', priceNote: '' }); void autoPrice([{ key: k, itemId: p.id }]); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); if (busy) return;
@@ -64,7 +108,7 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
       else { const r = await api<{ id: string }>('/api/quotations', { method: 'POST', json: { ...data, requestId: requestId.current } }); notify.success(`Đã tạo báo giá “${title.trim()}”.`); router.replace(`/quotations/${r.id}`); }
     } catch (x) { const m = x instanceof ApiError ? x.message : 'Không lưu được báo giá.'; setErr(m); notify.error(m, 'Lưu báo giá thất bại'); setBusy(false); }
   }
-  const t = calc.totals;
+  const t = calc.totals, bp = discountBp(t.discountTotal, t.subtotal), limitBp = discountLimitBp(profile?.role ?? ''), over = t.discountTotal > 0 && bp > limitBp;
   return (<form onSubmit={submit} noValidate className="space-y-4">
     {err && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{err}</div>}
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -88,9 +132,13 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
         <input aria-label="Mô tả" className={`${inp} mt-2 h-9 text-xs`} value={r.description} placeholder="Mô tả (không bắt buộc)" onChange={e => upd(r.key, { description: e.target.value })} />
         <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-6">
           <L t="ĐVT"><input className={inp} value={r.unit} maxLength={20} onChange={e => upd(r.key, { unit: e.target.value })} /></L>
-          <L t="Số lượng"><input inputMode="decimal" className={inp} value={r.quantity} onChange={e => upd(r.key, { quantity: e.target.value.replace(/[^\d.,]/g, '') })} /></L>
-          <L t="Đơn giá (VND)"><input inputMode="numeric" className={inp} value={money(r.unitPrice)} placeholder="0" onChange={e => upd(r.key, { unitPrice: e.target.value.replace(/\D/g, '').slice(0, 11) })} /></L>
-          <L t="Chiết khấu %"><input inputMode="decimal" className={inp} value={r.discount} onChange={e => upd(r.key, { discount: e.target.value.replace(/[^\d.,]/g, '') })} /></L>
+          <L t="Số lượng"><input inputMode="decimal" className={inp} value={r.quantity} onChange={e => upd(r.key, { quantity: e.target.value.replace(/[^\d.,]/g, ''), ...(amt(r) > 0 ? { discountAmount: '0', policyCode: '' } : {}) })} /></L>
+          <L t="Đơn giá (VND)"><input inputMode="numeric" className={inp} value={money(r.unitPrice)} placeholder="0" onChange={e => upd(r.key, { unitPrice: e.target.value.replace(/\D/g, '').slice(0, 11), priceNote: '', ...(amt(r) > 0 ? { discountAmount: '0', policyCode: '' } : {}) })} />
+            {r.priceNote && <span className="mt-1 block truncate text-[11px] font-medium text-blue-600" title={r.priceNote}>Giá: {r.priceNote}</span>}</L>
+          <L t={amt(r) > 0 ? 'Chiết khấu (chính sách)' : 'Chiết khấu %'}>{amt(r) > 0
+            ? <div className="flex h-10 items-center justify-between gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 text-sm font-semibold text-red-600"><span className="min-w-0 truncate" title={r.policyCode}>-{money(r.discountAmount)}{r.policyCode && <span className="ml-1 text-[11px] font-medium text-blue-600">{r.policyCode}</span>}</span>
+              <button type="button" aria-label="Bỏ chiết khấu chính sách" onClick={() => upd(r.key, { discountAmount: '0', policyCode: '' })} className="rounded p-0.5 text-slate-500 hover:bg-white"><X size={14} /></button></div>
+            : <input inputMode="decimal" className={inp} value={r.discount} onChange={e => upd(r.key, { discount: e.target.value.replace(/[^\d.,]/g, '') })} />}</L>
           <L t="Thuế GTGT"><select className={inp} value={r.taxRate} onChange={e => upd(r.key, { taxRate: Number(e.target.value) })}>{TAX_RATES.map(x => <option key={x} value={x}>{x}%</option>)}</select></L>
           <div className="text-xs font-medium text-slate-600">Thành tiền<div className="mt-1 flex h-10 items-center justify-end rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-blue-700">{formatVnd(ln?.net ?? 0)}</div></div></div></div>); })}</div>
       <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setRows(rs => [...rs, emptyRow()])} className="flex h-10 items-center gap-1.5 rounded-lg border border-dashed border-blue-300 bg-blue-50/50 px-4 text-sm font-medium text-blue-700 hover:bg-blue-50"><Plus size={15} />Thêm dòng hàng</button>
@@ -112,6 +160,13 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
             {t.taxBreakdown.map(x => <div key={x.rate} className="flex justify-between"><span className="text-slate-500">Thuế GTGT {x.rate}%</span><span>{formatVnd(x.tax)}</span></div>)}
             <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-bold text-blue-700"><span>Thành tiền</span><span>{formatVnd(t.grandTotal)}</span></div>
             <p className="pt-1 text-[11px] text-slate-400">Số liệu xem trước, hệ thống tính lại chính xác khi lưu.</p></div></section>
+        {pol && <Group icon={BadgePercent} color="violet" title="Chính sách chiết khấu" hint="Theo nhóm khách hàng, sản phẩm và ngày lập">
+          {pol.res.discount.applied.length === 0 ? <p className="text-xs text-slate-500">Không có chính sách nào phù hợp với khách hàng và các dòng hàng hiện tại.</p> : <div className="space-y-2">
+            {pol.res.discount.applied.map(a => <div key={a.policyId} className="flex items-start justify-between gap-2 text-sm"><span className="min-w-0"><b className="text-xs text-blue-600">{a.code}</b> <span className="text-slate-700">{a.name}</span></span><span className="whitespace-nowrap font-semibold text-red-600">-{formatVnd(a.discount)}</span></div>)}
+            <div className="flex justify-between border-t border-slate-100 pt-2 text-sm font-semibold"><span>Tổng giảm theo chính sách</span><span className="text-red-600">-{formatVnd(pol.res.discount.totalDiscount)}</span></div>
+            <button type="button" onClick={applyPolicies} className="h-9 w-full rounded-lg bg-violet-600 text-sm font-semibold text-white hover:bg-violet-700">Áp dụng vào các dòng hàng</button>
+            <p className="text-[11px] text-slate-400">Chiết khấu theo chính sách thay cho % nhập tay ở các dòng được áp dụng.</p></div>}</Group>}
+        {over && <div role="alert" className="flex gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"><ShieldAlert size={18} className="mt-0.5 shrink-0" /><div><b>Vượt hạn mức chiết khấu</b><p className="mt-0.5 text-xs">Chiết khấu {(bp / 100).toLocaleString('vi-VN')}% vượt hạn mức {(limitBp / 100).toLocaleString('vi-VN')}% của vai trò của bạn. Cần Quản lý hoặc Giám đốc phê duyệt trước khi gửi khách hàng.</p></div></div>}
         <Group icon={CalendarClock} color="amber" title="Thời hạn">
           <div className="space-y-4"><L t="Ngày lập"><input type="date" className={inp} value={issueDate} onChange={e => setIssueDate(e.target.value)} /></L>
             <L t="Hiệu lực đến *"><input type="date" className={inp} value={validUntil} onChange={e => setValidUntil(e.target.value)} /></L>

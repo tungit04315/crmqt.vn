@@ -58,14 +58,14 @@ export function buildQuotationDoc(d: PdfData): Record<string, unknown> {
 
   // ── Bảng hàng hóa / dịch vụ
   const th = (text: string, alignment = 'left') => ({ text, bold: true, color: '#ffffff', fontSize: 8.5, alignment });
-  const body: unknown[][] = [[th('STT', 'center'), th('Tên hàng hóa / dịch vụ'), th('ĐVT', 'center'), th('SL', 'right'), th('Đơn giá', 'right'), th('CK %', 'right'), th('Thuế', 'right'), th('Thành tiền', 'right')]];
+  const body: unknown[][] = [[th('STT', 'center'), th('Tên hàng hóa / dịch vụ'), th('ĐVT', 'center'), th('SL', 'right'), th('Đơn giá', 'right'), th('Chiết khấu', 'right'), th('Thuế', 'right'), th('Thành tiền', 'right')]];
   if (!q.items.length) body.push([{ text: 'Chưa có dòng hàng.', colSpan: 8, alignment: 'center', color: GRAY, margin: [0, 6, 0, 6] }, {}, {}, {}, {}, {}, {}, {}]);
   q.items.forEach((i, k) => body.push([
     { text: String(k + 1), alignment: 'center', color: GRAY },
     { stack: [{ text: i.name, bold: true, color: INK }, ...(i.description ? [{ text: i.description, fontSize: 8, color: GRAY, margin: [0, 1, 0, 0] }] : [])] },
     { text: i.unit, alignment: 'center' }, { text: num(i.quantity), alignment: 'right' }, { text: money(i.unitPrice), alignment: 'right' },
-    { text: i.discountPercent ? `${num(i.discountPercent)}%` : '—', alignment: 'right', color: i.discountPercent ? '#dc2626' : GRAY }, { text: `${i.taxRate}%`, alignment: 'right' }, { text: money(i.net), alignment: 'right', bold: true, color: INK }]));
-  const itemsTable = { table: { headerRows: 1, dontBreakRows: true, widths: [24, '*', 34, 30, 66, 34, 30, 74], body },
+    { text: i.discountAmount ? `-${money(i.discountAmount)}` : i.discountPercent ? `${num(i.discountPercent)}%` : '—', alignment: 'right', color: i.discountAmount || i.discountPercent ? '#dc2626' : GRAY, fontSize: i.discountAmount ? 7.5 : undefined }, { text: `${i.taxRate}%`, alignment: 'right' }, { text: money(i.net), alignment: 'right', bold: true, color: INK }]));
+  const itemsTable = { table: { headerRows: 1, dontBreakRows: true, widths: [24, '*', 34, 30, 64, 50, 28, 72], body },
     layout: { fillColor: (r: number) => (r === 0 ? NAVY : r % 2 === 0 ? '#f8fafc' : null), hLineWidth: (i: number, n: { table: { body: unknown[] } }) => (i === 0 ? 0 : i === n.table.body.length ? 1 : 0.5), hLineColor: (i: number, n: { table: { body: unknown[] } }) => (i === n.table.body.length ? NAVY : LINE), vLineWidth: () => 0, paddingTop: () => 6, paddingBottom: () => 6, paddingLeft: () => 5, paddingRight: () => 5 } };
 
   // ── Tổng tiền (phải) + số tiền bằng chữ (trái)
