@@ -59,7 +59,7 @@ function Palette_({ title, icon, current, onPick, onClear }: { title: string; ic
         <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => { onClear(); setOpen(false); }} className="rounded-md px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Bỏ màu</button></div></div>}</div>);
 }
 
-function Toolbar({ editor, onImageDialog, onImageEdit, onEmbedDialog, onTableDialog, full, onFull }: { editor: Editor; onImageDialog: () => void; onImageEdit: () => void; onEmbedDialog: () => void; onTableDialog: () => void; full: boolean; onFull: () => void }) {
+function Toolbar({ editor, onImageDialog, onImageEdit, onEmbedDialog, onTableDialog, compact, full, onFull }: { editor: Editor; onImageDialog: () => void; onImageEdit: () => void; onEmbedDialog: () => void; onTableDialog: () => void; compact: boolean; full: boolean; onFull: () => void }) {
   const c = () => editor.chain().focus();
   const ts = editor.getAttributes('textStyle') as { color?: string; fontFamily?: string; fontSize?: string }, hl = (editor.getAttributes('highlight') as { color?: string }).color;
   const level = ([1, 2, 3, 4] as const).find(l => editor.isActive('heading', { level: l })), blockAttr = (editor.getAttributes('heading').lineHeight ?? editor.getAttributes('paragraph').lineHeight ?? '') as string;
@@ -110,13 +110,13 @@ function Toolbar({ editor, onImageDialog, onImageEdit, onEmbedDialog, onTableDia
       <Btn title="Khối mã (nền tối, có nhãn MÃ CODE)" active={editor.isActive('codeBlock')} onClick={() => { const on = !editor.isActive('codeBlock'); c().toggleCodeBlock().run(); if (on) notify.info('Nhập hoặc dán đoạn code vào khung nền tối có nhãn MÃ CODE. Bấm lại nút này để thoát khối mã.', 'Đã chèn khối mã', 4000); }}><FileCode2 size={16} /></Btn><Sep />
       <Btn title="Chèn / sửa liên kết" active={editor.isActive('link')} onClick={setLink}><Link2 size={16} /></Btn>
       <Btn title="Gỡ liên kết" disabled={!editor.isActive('link')} onClick={() => c().extendMarkRange('link').unsetLink().run()}><Link2Off size={16} /></Btn>
-      <Btn title="Chèn ảnh (tự nén WebP)" onClick={onImageDialog}><ImagePlus size={16} /></Btn>
+      {!compact && <><Btn title="Chèn ảnh (tự nén WebP)" onClick={onImageDialog}><ImagePlus size={16} /></Btn>
       {editor.isActive('image') && <Btn title="Thuộc tính ảnh (kích thước, căn lề, chú thích)" active onClick={onImageEdit}><SlidersHorizontal size={16} /></Btn>}
       <Btn title="Chèn bảng 3×3" onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table2 size={16} /></Btn>
       <Btn title="Chèn video / khung nhúng (YouTube, Google Maps, Docs…)" onClick={onEmbedDialog}><Video size={16} /></Btn><Sep />
-      <Btn title={full ? 'Thu nhỏ' : 'Toàn màn hình'} active={full} onClick={onFull}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</Btn>
+      <Btn title={full ? 'Thu nhỏ' : 'Toàn màn hình'} active={full} onClick={onFull}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</Btn></>}
     </div>
-    {inTable && <div className="flex flex-wrap items-center gap-0.5 border-t border-slate-200 bg-blue-50/60 p-1.5" role="toolbar" aria-label="Công cụ bảng">
+    {!compact && inTable && <div className="flex flex-wrap items-center gap-0.5 border-t border-slate-200 bg-blue-50/60 p-1.5" role="toolbar" aria-label="Công cụ bảng">
       <span className="mr-1 px-1 text-[11px] font-semibold uppercase tracking-wide text-blue-700">Bảng</span>
       <Btn title="Thêm hàng phía trên" onClick={() => c().addRowBefore().run()}><Rows2 size={16} className="rotate-180" /></Btn>
       <Btn title="Thêm hàng phía dưới" onClick={() => c().addRowAfter().run()}><Rows2 size={16} /></Btn>
@@ -138,7 +138,8 @@ function readImg(ed: Editor): ImageAttrs | null {
 }
 
 /** Trình soạn thảo kiểu Word (Tiptap): 40+ công cụ, ảnh tự nén WebP. Không điều khiển từ ngoài: `initialHtml` chỉ dùng khi khởi tạo. */
-export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt đầu soạn nội dung tài liệu…' }: { initialHtml: string; onChange: (html: string) => void; placeholder?: string }) {
+/** `compact`: bản gọn cho ô mô tả (báo giá…): đủ công cụ định dạng chữ, đoạn, danh sách, màu, liên kết; không có ảnh, bảng, video/khung nhúng, toàn màn hình. */
+export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt đầu soạn nội dung tài liệu…', compact = false, maxChars }: { initialHtml: string; onChange: (html: string) => void; placeholder?: string; compact?: boolean; maxChars?: number }) {
   const [busy, setBusy] = useState(false), [imgOpen, setImgOpen] = useState(false), [embedOpen, setEmbedOpen] = useState(false), [tableOpen, setTableOpen] = useState(false), [imgEdit, setImgEdit] = useState<ImageAttrs | null>(null), [full, setFull] = useState(false), editorRef = useRef<Editor | null>(null);
   async function addImages(files: FileList | File[] | null, at?: number) {
     const ed = editorRef.current; if (!ed || !files) return; const list = Array.from(files).filter(f => f.type.startsWith('image/')); if (!list.length) return;
@@ -159,27 +160,27 @@ export default function RichEditor({ initialHtml, onChange, placeholder = 'Bắt
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }), Underline, Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }), TextStyle, Color, FontFamily, Highlight.configure({ multicolor: true }), Subscript, Superscript, DocStyle,
-      TaskList, TaskItem.configure({ nested: true }), Table.configure({ resizable: true }), TableRow, TableHeader, TableCell, ImageX.configure({ allowBase64: true }),
-      Youtube.configure({ nocookie: true, width: 640, height: 360 }), EmbedFrame, TableStyle, Placeholder.configure({ placeholder }), CharacterCount,
+      TaskList, TaskItem.configure({ nested: true }), Placeholder.configure({ placeholder }), CharacterCount,
+      ...(compact ? [] : [Table.configure({ resizable: true }), TableRow, TableHeader, TableCell, ImageX.configure({ allowBase64: true }), Youtube.configure({ nocookie: true, width: 640, height: 360 }), EmbedFrame, TableStyle]),
     ],
     content: initialHtml,
     editorProps: {
-      attributes: { class: 'doc-body ProseMirror min-h-[320px] px-4 py-3 outline-none', 'aria-label': 'Nội dung tài liệu' },
+      attributes: { class: `doc-body ProseMirror ${compact ? 'min-h-[220px]' : 'min-h-[320px]'} px-4 py-3 outline-none`, 'aria-label': 'Nội dung tài liệu' },
       handleDoubleClickOn: (_v, _p, node) => { if (node.type.name !== 'image') return false; const ed = editorRef.current; if (ed) setImgEdit(readImg(ed)); return true; },
-      handlePaste: (_v, e) => { const fs = Array.from(e.clipboardData?.files ?? []).filter(f => f.type.startsWith('image/')); if (!fs.length) return false; void addImages(fs); return true; },
-      handleDrop: (v, e) => { const fs = Array.from(e.dataTransfer?.files ?? []).filter(f => f.type.startsWith('image/')); if (!fs.length) return false; const pos = v.posAtCoords({ left: e.clientX, top: e.clientY })?.pos; void addImages(fs, pos); return true; },
+      handlePaste: (_v, e) => { if (compact) return false; const fs = Array.from(e.clipboardData?.files ?? []).filter(f => f.type.startsWith('image/')); if (!fs.length) return false; void addImages(fs); return true; },
+      handleDrop: (v, e) => { if (compact) return false; const fs = Array.from(e.dataTransfer?.files ?? []).filter(f => f.type.startsWith('image/')); if (!fs.length) return false; const pos = v.posAtCoords({ left: e.clientX, top: e.clientY })?.pos; void addImages(fs, pos); return true; },
     },
     onUpdate: ({ editor: ed }) => onChange(ed.getHTML()),
   });
   useEffect(() => { editorRef.current = editor; }, [editor]);
   useEffect(() => { if (!full) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); }; document.addEventListener('keydown', k); document.body.style.overflow = 'hidden'; return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; }; }, [full]);
   if (!editor) return <div className="grid h-72 place-items-center rounded-xl border border-slate-200 bg-white text-sm text-slate-500"><Loader2 size={18} className="mr-2 inline animate-spin" />Đang tải trình soạn thảo…</div>;
-  const words = (editor.storage.characterCount as { words: () => number; characters: () => number }), kb = Math.round(editor.getHTML().length / 1024);
+  const words = (editor.storage.characterCount as { words: () => number; characters: () => number }), kb = Math.round(editor.getHTML().length / 1024), limit = maxChars ?? MAX_HTML, used = editor.getHTML().length;
   return (<div className={`flex flex-col overflow-hidden border border-slate-200 bg-white ${full ? 'fixed inset-0 z-[45] rounded-none' : 'rounded-xl shadow-sm'}`}>
-    <Toolbar editor={editor} onImageDialog={() => setImgOpen(true)} onImageEdit={() => setImgEdit(readImg(editor))} onEmbedDialog={() => setEmbedOpen(true)} onTableDialog={() => setTableOpen(true)} full={full} onFull={() => setFull(f => !f)} />
+    <Toolbar editor={editor} onImageDialog={() => setImgOpen(true)} onImageEdit={() => setImgEdit(readImg(editor))} onEmbedDialog={() => setEmbedOpen(true)} onTableDialog={() => setTableOpen(true)} compact={compact} full={full} onFull={() => setFull(f => !f)} />
     <div className={`${full ? 'flex-1' : 'max-h-[70vh]'} overflow-y-auto`}><EditorContent editor={editor} /></div>
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500"><span>{words.words().toLocaleString('vi-VN')} từ · {words.characters().toLocaleString('vi-VN')} ký tự</span>
-      <span className={kb > 700 ? 'font-semibold text-amber-600' : ''}>Dung lượng: {kb.toLocaleString('vi-VN')} / {Math.round(MAX_HTML / 1024)} KB</span></div>
+      <span className={used > limit * 0.8 ? (used > limit ? 'font-semibold text-red-600' : 'font-semibold text-amber-600') : ''}>{compact ? `Dung lượng định dạng: ${used.toLocaleString('vi-VN')} / ${limit.toLocaleString('vi-VN')} ký tự` : `Dung lượng: ${kb.toLocaleString('vi-VN')} / ${Math.round(MAX_HTML / 1024)} KB`}</span></div>
     {imgOpen && <ImageDialog onClose={() => setImgOpen(false)} onInsert={imgs => { const ch = editor.chain().focus(); for (const im of imgs) ch.insertContent({ type: 'image', attrs: im }); ch.run(); if (editor.getHTML().length > MAX_HTML * 0.85) notify.warning('Nội dung sắp chạm giới hạn dung lượng (khoảng 900 KB). Nên giảm bớt ảnh.', 'Dung lượng', 5000); }} />}
     {imgEdit && <ImageDialog edit={imgEdit} onClose={() => setImgEdit(null)} onInsert={() => undefined} onUpdate={a => { editor.chain().focus().updateAttributes('image', a).run(); }} />}
     {embedOpen && <EmbedDialog onClose={() => setEmbedOpen(false)} onInsert={r => { const ch = editor.chain().focus(); if (r.kind === 'youtube') ch.setYoutubeVideo({ src: r.src }).run(); else ch.setEmbedFrame({ src: r.src, height: r.height }).run(); }} />}

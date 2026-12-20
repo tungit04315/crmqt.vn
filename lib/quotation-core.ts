@@ -1,6 +1,7 @@
 // Logic thuần của Báo giá: tính tiền chính xác (số nguyên), kiểm tra dữ liệu, trạng thái, quyền, lịch sử, đọc số thành chữ.
 // Dùng chung cho máy chủ (nguồn tính toán chính thức), giao diện (xem trước) và bộ kiểm thử.
 import { can, inScope, MANAGER_ROLES, scopeOf, type Actor, type Change, type Owned } from './opportunity-core';
+import { MAX_DESC_HTML, descHtml, looksLikeHtml } from './rich-text';
 
 export type QStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'cancelled';
 export type QEffective = QStatus | 'expired';
@@ -60,10 +61,12 @@ export function parseQuotation(raw: unknown, today: string): R<QuoteInput> {
   const items: ItemInput[] = [];
   for (const [i, x] of (b.items as unknown[]).entries()) {
     const it = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, at = `Dòng ${i + 1}: `;
-    const name = typeof it.name === 'string' ? it.name.trim() : '', description = typeof it.description === 'string' ? it.description.trim() : '', unit = typeof it.unit === 'string' ? it.unit.trim() : '';
+    const name = typeof it.name === 'string' ? it.name.trim() : '', rawDesc = typeof it.description === 'string' ? it.description.trim() : '', unit = typeof it.unit === 'string' ? it.unit.trim() : '';
     if (!name) return { ok: false, error: `${at}vui lòng nhập tên hàng hóa / dịch vụ.` };
     if (name.length > 200) return { ok: false, error: `${at}tên tối đa 200 ký tự.` };
-    if (description.length > 500) return { ok: false, error: `${at}mô tả tối đa 500 ký tự.` };
+    if (rawDesc.length > MAX_DESC_HTML * 3) return { ok: false, error: `${at}mô tả quá dài.` };
+    const description = looksLikeHtml(rawDesc) ? descHtml(rawDesc) : rawDesc; // mô tả soạn thảo: làm sạch HTML; văn bản thuần (dữ liệu cũ) giữ nguyên
+    if (description.length > (looksLikeHtml(rawDesc) ? MAX_DESC_HTML : 500)) return { ok: false, error: `${at}mô tả quá dài (tối đa ${looksLikeHtml(rawDesc) ? `${MAX_DESC_HTML.toLocaleString('vi-VN')} ký tự định dạng` : '500 ký tự'}).` };
     if (!unit || unit.length > 20) return { ok: false, error: `${at}đơn vị tính bắt buộc, tối đa 20 ký tự.` };
     const q = it.quantity, p = it.unitPrice, d = it.discountPercent ?? 0, t = it.taxRate ?? 0;
     if (typeof q !== 'number' || !Number.isFinite(q) || q <= 0 || q > LIMITS.maxQty || !dec2(q)) return { ok: false, error: `${at}số lượng phải lớn hơn 0, tối đa ${LIMITS.maxQty.toLocaleString('vi-VN')} và không quá 2 chữ số thập phân.` };

@@ -21,4 +21,11 @@ describe('quotation-core: chiết khấu theo số tiền (chính sách)', () =>
     const plain = parseQuotation({ ...base, items: [item({ discountPercent: 7 })] }, '2026-12-01'); assert.ok(plain.ok); if (plain.ok) { assert.equal(plain.value.items[0].discountAmount, undefined); assert.equal(plain.value.items[0].discountPercent, 7); }
     for (const bad of [{ discountAmount: -1 }, { discountAmount: 1.5 }, { discountAmount: 10_000_001 }, { discountAmount: 1, policyCode: '<b>' }]) assert.equal(parseQuotation({ ...base, items: [item(bad)] }, '2026-12-01').ok, false);
   });
+  it('mô tả soạn thảo: làm sạch HTML, giữ định dạng, rỗng → rỗng, quá dài → lỗi; văn bản thuần cũ giữ nguyên', () => {
+    const r = parseQuotation({ ...base, items: [item({ description: '<p onclick="x()"><strong>Audit</strong></p><script>1</script><ul><li><p>✓ A</p></li></ul>' })] }, '2026-12-01');
+    assert.ok(r.ok); if (r.ok) { const d = r.value.items[0].description; assert.match(d, /<strong>Audit<\/strong>/); assert.match(d, /<ul>/); assert.doesNotMatch(d, /onclick|script/); }
+    const e = parseQuotation({ ...base, items: [item({ description: '<p></p>' })] }, '2026-12-01'); assert.ok(e.ok); if (e.ok) assert.equal(e.value.items[0].description, '');
+    const old = parseQuotation({ ...base, items: [item({ description: 'Dòng 1\nDòng 2' })] }, '2026-12-01'); assert.ok(old.ok); if (old.ok) assert.equal(old.value.items[0].description, 'Dòng 1\nDòng 2');
+    assert.equal(parseQuotation({ ...base, items: [item({ description: `<p>${'a'.repeat(4100)}</p>` })] }, '2026-12-01').ok, false);
+  });
 });

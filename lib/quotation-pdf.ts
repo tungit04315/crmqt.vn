@@ -1,6 +1,7 @@
 // Dựng nội dung PDF báo giá (định nghĩa tài liệu cho pdfmake). Hàm thuần: cùng dữ liệu → cùng PDF; chạy được ở trình duyệt và Node (để kiểm thử).
 import { vndToWords, Q_STATUS_LABEL, type ItemComputed, type QEffective, type Totals } from './quotation-core';
 import type { Company } from './company-core';
+import { descriptionToPdf } from './rich-text-pdf';
 import type { QuotationDetail } from '@/types/quotation';
 
 export interface PdfData {
@@ -62,7 +63,7 @@ export function buildQuotationDoc(d: PdfData): Record<string, unknown> {
   if (!q.items.length) body.push([{ text: 'Chưa có dòng hàng.', colSpan: 8, alignment: 'center', color: GRAY, margin: [0, 6, 0, 6] }, {}, {}, {}, {}, {}, {}, {}]);
   q.items.forEach((i, k) => body.push([
     { text: String(k + 1), alignment: 'center', color: GRAY },
-    { stack: [{ text: i.name, bold: true, color: INK }, ...(i.description ? [{ text: i.description, fontSize: 8, color: GRAY, margin: [0, 1, 0, 0] }] : [])] },
+    { stack: [{ text: i.name, bold: true, color: INK }, ...(i.description ? [{ stack: descriptionToPdf(i.description, { color: '#475569' }), margin: [0, 3, 0, 0] }] : [])] },
     { text: i.unit, alignment: 'center' }, { text: num(i.quantity), alignment: 'right' }, { text: money(i.unitPrice), alignment: 'right' },
     { text: i.discountAmount ? `-${money(i.discountAmount)}` : i.discountPercent ? `${num(i.discountPercent)}%` : '—', alignment: 'right', color: i.discountAmount || i.discountPercent ? '#dc2626' : GRAY, fontSize: i.discountAmount ? 7.5 : undefined }, { text: `${i.taxRate}%`, alignment: 'right' }, { text: money(i.net), alignment: 'right', bold: true, color: INK }]));
   const itemsTable = { table: { headerRows: 1, dontBreakRows: true, widths: [24, '*', 34, 30, 64, 50, 28, 72], body },

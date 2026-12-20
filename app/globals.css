@@ -255,3 +255,8 @@ body { overflow-wrap: break-word; }
 .doc-body::after { content: ''; display: block; clear: both; }
 @media (max-width: 639px) { .doc-body figure[data-align='left'], .doc-body figure[data-align='right'] { float: none; max-width: 100%; margin-inline: 0; } }
 .doc-body figure.ProseMirror-selectednode img { outline: 3px solid #3b82f6; outline-offset: 2px; }
+/* Mô tả dòng hàng (báo giá): cỡ nhỏ gọn nhưng giữ nguyên định dạng đã soạn */
+.doc-body.doc-sm { font-size: 12.5px; line-height: 1.5; }
+.doc-body.doc-sm > :first-child { margin-top: 0; }
+.doc-body.doc-sm p { margin: .25em 0; }
+.doc-body.doc-sm h1, .doc-body.doc-sm h2, .doc-body.doc-sm h3, .doc-body.doc-sm h4 { margin-top: .6em; }

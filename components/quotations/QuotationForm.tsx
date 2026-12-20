@@ -17,6 +17,8 @@ import { discountBp, discountLimitBp } from '@/lib/pricing-core';
 import CustomerPicker from '@/components/opportunities/CustomerPicker';
 import { today } from '@/components/opportunities/ui';
 import ProductPicker from './ProductPicker';
+import DescriptionModal from './DescriptionModal';
+import { descHtml, plainToHtml, looksLikeHtml } from '@/lib/rich-text';
 
 interface Row { key: string; productId: string | null; name: string; description: string; unit: string; quantity: string; unitPrice: string; discount: string; taxRate: number; discountAmount: string; policyCode: string; priceNote: string }
 const uid = () => Math.random().toString(36).slice(2);
@@ -42,7 +44,7 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
   const [paymentTerms, setPaymentTerms] = useState(q?.paymentTerms ?? ''); const [notes, setNotes] = useState(q?.notes ?? '');
   const [rows, setRows] = useState<Row[]>(() => q ? q.items.map(i => ({ key: uid(), productId: i.productId, name: i.name, description: i.description, unit: i.unit, quantity: String(i.quantity).replace('.', ','), unitPrice: String(i.unitPrice), discount: String(i.discountPercent).replace('.', ','), taxRate: i.taxRate, discountAmount: String(i.discountAmount ?? 0), policyCode: i.policyCode ?? '', priceNote: '' })) : [emptyRow()]);
   const [products, setProducts] = useState<ProductDto[] | null>(null); const [opps, setOpps] = useState<OpportunityDto[]>([]); const [contacts, setContacts] = useState<Contact[]>([]);
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [descRow, setDescRow] = useState<string | null>(null);
 
   useEffect(() => { api<{ items: ProductDto[] }>('/api/products?active=1').then(r => setProducts(r.items)).catch(() => setProducts([])); }, []);
   useEffect(() => { if (initial || !defaultOpportunityId) return; api<OpportunityDetail>(`/api/opportunities/${defaultOpportunityId}`).then(r => { setCustomerId(r.opportunity.customerId); setOpportunityId(r.opportunity.id); setTitle(t => t || `Báo giá – ${r.opportunity.title}`); }).catch(() => {}); }, [initial, defaultOpportunityId]);
@@ -96,7 +98,7 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
   const calc = useMemo(() => computeQuotation(rows.map(toItem)), [rows]); // xem trước bằng đúng hàm tính của máy chủ; khi lưu, máy chủ tính lại
   const upd = (k: string, p: Partial<Row>) => setRows(rs => rs.map(r => (r.key === k ? { ...r, ...p } : r)));
   const move = (i: number, j: number) => setRows(rs => { const x = [...rs]; [x[i], x[j]] = [x[j], x[i]]; return x; });
-  const pick = (k: string, p: ProductDto) => { upd(k, { productId: p.id, name: p.name, description: p.description, unit: p.unit, unitPrice: String(p.unitPrice), taxRate: p.taxRate, discount: '0', discountAmount: '0', policyCode: '', priceNote: '' }); void autoPrice([{ key: k, itemId: p.id }]); };
+  const pick = (k: string, p: ProductDto) => { upd(k, { productId: p.id, name: p.name, description: p.description && !looksLikeHtml(p.description) ? plainToHtml(p.description) : p.description, unit: p.unit, unitPrice: String(p.unitPrice), taxRate: p.taxRate, discount: '0', discountAmount: '0', policyCode: '', priceNote: '' }); void autoPrice([{ key: k, itemId: p.id }]); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); if (busy) return;
@@ -129,7 +131,9 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
           <span className="flex gap-1 text-slate-400"><button type="button" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label="Lên" className="rounded p-1 hover:bg-white disabled:opacity-30"><ArrowUp size={15} /></button>
             <button type="button" disabled={i === rows.length - 1} onClick={() => move(i, i + 1)} aria-label="Xuống" className="rounded p-1 hover:bg-white disabled:opacity-30"><ArrowDown size={15} /></button>
             <button type="button" onClick={() => setRows(rs => rs.filter(x => x.key !== r.key))} aria-label="Xóa dòng" className="rounded p-1 text-red-500 hover:bg-red-50"><Trash2 size={15} /></button></span></div>
-        <input aria-label="Mô tả" className={`${inp} mt-2 h-9 text-xs`} value={r.description} placeholder="Mô tả (không bắt buộc)" onChange={e => upd(r.key, { description: e.target.value })} />
+        <button type="button" onClick={() => setDescRow(r.key)} aria-label="Soạn mô tả" className="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-left hover:border-blue-400">
+          {descHtml(r.description) ? <div className="doc-body doc-sm max-h-28 overflow-hidden" dangerouslySetInnerHTML={{ __html: descHtml(r.description) }} /> : <span className="text-xs text-slate-400">Mô tả (không bắt buộc) — bấm để soạn như trong Word</span>}
+          {descHtml(r.description) && <span className="mt-1 block text-[11px] font-medium text-blue-600">Bấm để chỉnh sửa mô tả</span>}</button>
         <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-6">
           <L t="ĐVT"><input className={inp} value={r.unit} maxLength={20} onChange={e => upd(r.key, { unit: e.target.value })} /></L>
           <L t="Số lượng"><input inputMode="decimal" className={inp} value={r.quantity} onChange={e => upd(r.key, { quantity: e.target.value.replace(/[^\d.,]/g, ''), ...(amt(r) > 0 ? { discountAmount: '0', policyCode: '' } : {}) })} /></L>
@@ -174,5 +178,6 @@ export default function QuotationForm({ initial, defaultCustomerId, defaultOppor
         <div className="flex gap-2"><button type="button" onClick={() => router.back()} className="h-11 flex-1 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50">Hủy</button>
           <button disabled={busy} className="flex h-11 flex-[2] items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-70">{busy && <Loader2 size={15} className="animate-spin" />}{initial ? 'Lưu thay đổi' : 'Lưu nháp'}</button></div>
       </div>
-    </div></form>);
+    </div>
+    {descRow && (() => { const row = rows.find(x => x.key === descRow); return row ? <DescriptionModal title={row.name} initial={row.description} onClose={() => setDescRow(null)} onSave={h => upd(row.key, { description: h })} /> : null; })()}</form>);
 }

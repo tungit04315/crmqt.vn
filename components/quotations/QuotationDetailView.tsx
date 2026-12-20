@@ -1,5 +1,6 @@
 'use client';
 import { confirmDialog, confirmDelete, notify } from '@/components/ui/notify';
+import { descHtml } from '@/lib/rich-text';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -57,7 +58,7 @@ export default function QuotationDetailView() {
         <Field icon={User} label="Người lập" value={q.ownerName} /><Field icon={CalendarDays} label="Ngày lập" value={formatDate(q.issueDate)} /><Field icon={CalendarDays} label="Hiệu lực đến" value={formatDate(q.validUntil)} /></div></Section>
       <Section title={`Dòng hàng (${q.items.length})`}><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-xs"><thead className="bg-slate-50 text-left text-slate-500"><tr>
         {['STT', 'Hàng hóa / dịch vụ', 'ĐVT', 'SL', 'Đơn giá', 'Chiết khấu', 'Thuế', 'Thành tiền'].map((h, i) => <th key={h} className={`p-2 font-medium ${i > 2 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
-        <tbody>{q.items.map((i, k) => <tr key={k} className="border-b align-top last:border-0"><td className="p-2">{k + 1}</td><td className="p-2"><b>{i.name}</b>{i.description && <div className="text-slate-500">{i.description}</div>}</td><td className="p-2">{i.unit}</td>
+        <tbody>{q.items.map((i, k) => <tr key={k} className="border-b align-top last:border-0"><td className="p-2">{k + 1}</td><td className="p-2"><b>{i.name}</b>{descHtml(i.description) && <div className="doc-body doc-sm mt-1" dangerouslySetInnerHTML={{ __html: descHtml(i.description) }} />}</td><td className="p-2">{i.unit}</td>
           <td className="p-2 text-right">{String(i.quantity).replace('.', ',')}</td><td className="p-2 text-right">{formatVnd(i.unitPrice)}</td><td className="p-2 text-right">{i.discountAmount ? <>-{formatVnd(i.discountAmount)}{i.policyCode && <div className="text-[10px] font-medium text-blue-600">{i.policyCode}</div>}</> : i.discountPercent ? `${String(i.discountPercent).replace('.', ',')}%` : '—'}</td>
           <td className="p-2 text-right">{i.taxRate}%</td><td className="p-2 text-right font-semibold">{formatVnd(i.net)}</td></tr>)}</tbody></table>
         {!q.items.length && <p className="p-4 text-center text-sm text-slate-500">Chưa có dòng hàng.</p>}</div>
