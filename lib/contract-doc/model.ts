@@ -1,5 +1,6 @@
 // Mô hình dùng chung cho 3 loại hợp đồng (Web / SEO / Tích xanh Meta): kiểm tra dữ liệu theo từng bước, tính tiền, sinh số hợp đồng.
 // Logic bám sát các view của dự án mẫu (contract-*-view.js). Hàm thuần, không phụ thuộc Firebase/trình duyệt.
+import { descHtml, looksLikeHtml } from '../rich-text';
 import type { ContractDocData, ContractKind, Feature, PartyA, PartyB } from './types';
 import { addDays, addMonths } from './dates';
 import { calcTickAmounts } from './tick-model';
@@ -46,6 +47,7 @@ export const hasPlaceholderNumber = (n: string) => /\.{2,}|…/.test(n) || /\/\s
 // ---------- Đọc dữ liệu thô ----------
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : {});
+export const SCOPE_MAX_HTML = 6000;
 const s = (v: unknown, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const num = (v: unknown): number => { const n = typeof v === 'string' ? Number(v.replace(/[.,\s]/g, '')) : v; return typeof n === 'number' && Number.isFinite(n) ? n : NaN; };
 const dec = (v: unknown): number => { const n = typeof v === 'string' ? Number(v.replace(',', '.')) : v; return typeof n === 'number' && Number.isFinite(n) ? n : NaN; };
@@ -140,8 +142,9 @@ function parseDocContractRaw(kind: unknown, raw: unknown): (R<ParsedDoc> & { ste
   }
   if (k === 'seo') {
     const value = money(c.contractValue, 'Vui lòng nhập giá trị hợp đồng.'); if (typeof value === 'string') return err('content', value);
-    const keywordsScope = s(c.keywordsScope, 1000), timeline = s(c.timeline, 500), articleCount = typeof c.articleCount === 'number' ? c.articleCount : s(c.articleCount, 100);
+    const rawScope = s(c.keywordsScope, 12000), keywordsScope = looksLikeHtml(rawScope) ? descHtml(rawScope) : rawScope, timeline = s(c.timeline, 500), articleCount = typeof c.articleCount === 'number' ? c.articleCount : s(c.articleCount, 100);
     if (!keywordsScope || !articleCount || !timeline) return err('content', 'Vui lòng điền đầy đủ phạm vi công việc (Phụ lục 01).');
+    if (keywordsScope.length > (looksLikeHtml(rawScope) ? SCOPE_MAX_HTML : 1000)) return err('content', `Phạm vi từ khóa / chủ đề quá dài (tối đa ${looksLikeHtml(rawScope) ? `${SCOPE_MAX_HTML.toLocaleString('vi-VN')} ký tự định dạng` : '1.000 ký tự'}).`);
     const inst = parseInstallments(c.installments ?? (c.dot1Percent !== undefined ? seoInstallments({ dot1Percent: dec(c.dot1Percent), dot2Percent: dec(c.dot2Percent), dot2Milestone: s(c.dot2Milestone, 500) || 'giai đoạn 1' }) : undefined));
     if (!inst.ok) return err('content', inst.error); // dữ liệu kiểu cũ (dot1/dot2) vẫn được nhận
     const lateInterestPercent = dec(c.lateInterestPercent), acceptanceDays = num(c.acceptanceDays), freeRevisions = num(c.freeRevisions), confidentialityYears = num(c.confidentialityYears);

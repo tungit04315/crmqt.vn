@@ -83,3 +83,11 @@ test('randomContractTail / prefix / placeholder', () => {
   assert.equal(hasPlaceholderNumber('101226KH/HĐTK-SEO/....'), true);
   assert.equal(hasPlaceholderNumber('101226KH/HĐTK-SEO/48271'), false);
 });
+
+test('seo: phạm vi từ khóa soạn thảo — làm sạch HTML, văn bản thuần giữ nguyên, rỗng/quá dài bị chặn', () => {
+  const withScope = (keywordsScope: string) => parseDocContract('seo', { ...seo, content: { ...seo.content, keywordsScope } });
+  const ok = withScope('<p onclick="x()"><strong>Nhóm 1</strong></p><script>1</script><ul><li><p>seo hcm</p></li></ul>'); assert.ok(ok.ok);
+  if (ok.ok) { const k = (ok.value.data as { content: { keywordsScope: string } }).content.keywordsScope; assert.match(k, /<strong>Nhóm 1<\/strong>/); assert.match(k, /<ul>/); assert.doesNotMatch(k, /onclick|script/); }
+  const plain = withScope('seo hcm, seo web'); assert.ok(plain.ok); if (plain.ok) assert.equal((plain.value.data as { content: { keywordsScope: string } }).content.keywordsScope, 'seo hcm, seo web');
+  assert.equal(withScope('<p></p>').ok, false); assert.equal(withScope(`<p>${'a'.repeat(6100)}</p>`).ok, false); assert.equal(withScope('a'.repeat(1001)).ok, false);
+});

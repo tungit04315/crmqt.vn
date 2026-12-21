@@ -9,6 +9,8 @@ import type { Part, Block } from './tick-model';
 export const SIG_ID = 'sig-block';
 /** Lề trang (pt) dùng khi tính vị trí chữ ký: [trái, trên, phải, dưới] */
 export const PAGE = { width: 595.28, height: 841.89, marginLeft: 71, marginRight: 57 } as const;
+import { richToPdf } from '../rich-text-pdf';
+import { descHtml, looksLikeHtml } from '../rich-text';
 import type { DocDef, Feature, SeoData, TickData, WebData } from './types';
 
 /** Bố cục khối chữ ký (pt). Phần đóng dấu xác thực (lib/server/pdf-stamp.ts) được vẽ NGAY DƯỚI dòng tên in sẵn, trong khoảng trống `evidenceReserve` do bố cục chừa lại,
@@ -33,6 +35,12 @@ function subheading(text: string) {
 
 function itemNumber(n: number, text: string) {
   return { text: [{ text: `${n}. ` }, { text }], margin: [10, 0, 0, 5] };
+}
+
+/** Mục 1 Phụ lục SEO: văn bản thuần (dữ liệu cũ) như trước; nội dung soạn thảo (HTML) dựng đúng định dạng đã soạn ngay dưới tiêu đề mục. */
+function scopeItem(scope: string) {
+  if (!looksLikeHtml(scope)) return [itemNumber(1, `Danh mục từ khóa/nhóm chủ đề: ${scope}`)];
+  return [itemNumber(1, 'Danh mục từ khóa/nhóm chủ đề:'), { stack: richToPdf(descHtml(scope), { base: 11, color: '#000000' }), margin: [24, 0, 0, 5] }];
 }
 
 function itemLetter(letter: string, text: string) {
@@ -501,7 +509,7 @@ export function buildSeoDocDefinition(data: SeoData): DocDef {
 
       // PHỤ LỤC 01 (trang mới)
       { text: "PHỤ LỤC 01: PHẠM VI CÔNG VIỆC, KPI VÀ BÀN GIAO", bold: true, pageBreak: "before", margin: [0, 0, 0, 6] },
-      itemNumber(1, `Danh mục từ khóa/nhóm chủ đề: ${content.keywordsScope}`),
+      ...scopeItem(content.keywordsScope),
       itemNumber(2, `Số lượng bài viết/landing page: ${content.articleCount}`),
       itemNumber(3, `Tần suất báo cáo: ${content.reportFrequency}`),
       itemNumber(4, `Timeline triển khai: ${content.timeline}`),

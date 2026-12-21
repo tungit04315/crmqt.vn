@@ -76,3 +76,10 @@ test('khối chữ ký chừa chỗ dưới tên ở cả 3 mẫu', () => {
     for (const n of ['NGUYỄN VĂN AN', 'TRẦN THỊ BÌNH']) { const m = nameMargins(sig, n); assert.ok(m.length === 1 && m[0][3] === SIG_LAYOUT.evidenceReserve, `tên ${n} có margin dưới = evidenceReserve`); }
   }
 });
+
+test('seo: phạm vi từ khóa dạng HTML dựng danh sách/đậm ở Phụ lục; dạng văn bản thuần giữ cách cũ', () => {
+  const mk = (keywordsScope: string) => text(buildSeoDocDefinition({ ...base, kind: 'seo', content: { contractValue: 10000000, vatIncluded: 'included', installments: [{ percent: 40, condition: 'ngay sau khi ký Hợp đồng' }, { percent: 30, condition: 'sau khi bàn giao m' }, { percent: 30, condition: 'sau khi nghiệm thu' }], lateInterestPercent: 0.05, acceptanceDays: 3, confidentialityYears: 2, freeRevisions: 2, keywordsScope, articleCount: 10, reportFrequency: 'Hàng tháng', timeline: '6 tháng' } } as never));
+  const h = mk('<p><strong>Nhóm 1</strong></p><ul><li><p>seo hcm</p></li><li><p>✓ seo web</p></li></ul>');
+  assert.ok(h.includes('Danh mục từ khóa/nhóm chủ đề:') && h.includes('"ul"') && h.includes('"bold":true') && h.includes('seo hcm') && h.includes('√ seo web'));
+  assert.ok(mk('seo hcm, seo web').includes('Danh mục từ khóa/nhóm chủ đề: seo hcm, seo web'));
+});

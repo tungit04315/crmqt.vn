@@ -21,6 +21,9 @@ import type { ContractDetail } from '@/types/contract';
 import { btn, errMsg } from './ui';
 import { canEditPartyB } from '@/lib/contract-core';
 import { Lock } from 'lucide-react';
+import DescriptionModal from '@/components/quotations/DescriptionModal';
+import { descHtml } from '@/lib/rich-text';
+import { SCOPE_MAX_HTML } from '@/lib/contract-doc/model';
 
 type Dict = Record<string, string>;
 interface Inst { percent: string; condition: string }
@@ -53,7 +56,7 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
   const { id } = useParams<{ id: string }>(); const router = useRouter(); const { profile } = useAuth(); const requestId = useRef(newRequestId());
   const [kind, setKind] = useState<ContractKind | null>(kindProp ?? null); const [f, setF] = useState<F | null>(null); const [version, setVersion] = useState(0);
   const [stepIx, setStepIx] = useState(0); const [contacts, setContacts] = useState<Contact[]>([]); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [fatal, setFatal] = useState<string | null>(null);
-  const [locked, setLocked] = useState(false); const [quoteCode, setQuoteCode] = useState('');
+  const [scopeOpen, setScopeOpen] = useState(false); const [locked, setLocked] = useState(false); const [quoteCode, setQuoteCode] = useState('');
 
   useEffect(() => { // nạp dữ liệu ban đầu
     if (mode === 'edit') { api<ContractDetail>(`/api/contracts/${id}`).then(d => {
@@ -170,7 +173,8 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
       {paymentUi}
       <L t="Ngày hiệu lực" hint="Để trống = ngày ký."><input className={inp} type="date" value={f.content.effectiveDate} onChange={e => setC('effectiveDate', e.target.value)} /></L><L t="Hạn thanh lý chậm nhất" hint="Để trống = ngày ký + 30 ngày."><input className={inp} type="date" value={f.content.liquidationDate} onChange={e => setC('liquidationDate', e.target.value)} /></L></Group>}
     {step === 'content' && kind === 'seo' && <Group title="Nội dung & giá trị">
-      <L t="Phạm vi từ khóa / chủ đề *" wide><textarea className={area} maxLength={1000} value={f.content.keywordsScope} onChange={e => setC('keywordsScope', e.target.value)} /></L>
+      <L t="Phạm vi từ khóa / chủ đề *" wide><button type="button" onClick={() => setScopeOpen(true)} aria-label="Soạn phạm vi từ khóa / chủ đề" className="block min-h-[7rem] w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-left shadow-sm hover:border-blue-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100">
+        {descHtml(f.content.keywordsScope) ? <><div className="doc-body doc-sm max-h-40 overflow-hidden" dangerouslySetInnerHTML={{ __html: descHtml(f.content.keywordsScope) }} /><span className="mt-1.5 block text-[11px] font-medium text-blue-600">Bấm để chỉnh sửa</span></> : <span className="text-sm font-normal text-slate-400">Bấm để soạn phạm vi từ khóa / chủ đề như trong Word (gạch đầu dòng, in đậm, màu sắc…)</span>}</button></L>
       <L t="Số lượng bài viết / landing page *">{txt('articleCount', 100)}</L><L t="Tần suất báo cáo">{txt('reportFrequency', 200)}</L><L t="Timeline triển khai *" wide>{txt('timeline')}</L><L t="Yêu cầu đặc biệt khác" wide>{txt('specialRequirements', 1000)}</L>
       <L t="Giá trị hợp đồng (VND) *" hint={inWords('contractValue') ?? undefined}>{money('contractValue')}</L>
       <L t="Thuế VAT"><select className={inp} value={f.content.vatIncluded} onChange={e => setC('vatIncluded', e.target.value)}><option value="included">Đã bao gồm VAT</option><option value="excluded">Chưa bao gồm VAT</option></select></L>
@@ -200,5 +204,6 @@ export default function ContractWizard({ mode, kind: kindProp, quotationId }: { 
     </div>
     <SideSummary rows={[['Loại hợp đồng', KIND_LABEL[kind]], ['Số hợp đồng', f.contractNumber], ['Bên A', f.partyA.companyName], ['Người đại diện Bên A', f.partyA.representativeName], ['Bên B', f.partyB.companyName]]} total={total} schedule={amounts?.schedule ?? []} /></div>
     <ActionBar ix={stepIx} total={steps.length + 1} backLabel={stepIx === 0 ? 'Hủy' : 'Quay lại'} onBack={() => (stepIx === 0 ? router.back() : (setErr(null), setStepIx(i => i - 1)))} final={last} busy={busy} onNext={last ? save : next} nextLabel={last ? (busy ? 'Đang lưu…' : mode === 'edit' ? 'Lưu thay đổi' : 'Tạo hợp đồng') : 'Tiếp tục'} />
+    {scopeOpen && <DescriptionModal heading="Phạm vi" title="từ khóa / chủ đề" initial={f.content.keywordsScope} max={SCOPE_MAX_HTML} onClose={() => setScopeOpen(false)} onSave={h => setC('keywordsScope', h)} placeholder="Nhập danh mục từ khóa / nhóm chủ đề: mỗi ý một dòng, dùng gạch đầu dòng, in đậm… giống Word. Hợp đồng PDF hiển thị đúng như bạn soạn." />}
   </div>);
 }
