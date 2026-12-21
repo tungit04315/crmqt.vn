@@ -91,3 +91,10 @@ test('seo: phạm vi từ khóa soạn thảo — làm sạch HTML, văn bản t
   const plain = withScope('seo hcm, seo web'); assert.ok(plain.ok); if (plain.ok) assert.equal((plain.value.data as { content: { keywordsScope: string } }).content.keywordsScope, 'seo hcm, seo web');
   assert.equal(withScope('<p></p>').ok, false); assert.equal(withScope(`<p>${'a'.repeat(6100)}</p>`).ok, false); assert.equal(withScope('a'.repeat(1001)).ok, false);
 });
+
+test('seo: yêu cầu đặc biệt soạn thảo — làm sạch HTML, văn bản thuần giữ nguyên, rỗng → bỏ', () => {
+  const run = (specialRequirements: string) => parseDocContract('seo', { ...seo, content: { ...seo.content, specialRequirements } });
+  const g = (r: ReturnType<typeof run>) => (r.ok ? (r.value.data as { content: { specialRequirements?: string } }).content.specialRequirements : 'LOI');
+  assert.match(String(g(run('<p><em>Báo cáo tuần</em></p><script>1</script>'))), /<em>Báo cáo tuần<\/em>/); assert.doesNotMatch(String(g(run('<p>a</p><script>1</script>'))), /script/);
+  assert.equal(g(run('Không có')), 'Không có'); assert.equal(g(run('<p></p>')), undefined); assert.equal(g(run(`<p>${'a'.repeat(6100)}</p>`)), 'LOI');
+});

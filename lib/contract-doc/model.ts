@@ -144,6 +144,8 @@ function parseDocContractRaw(kind: unknown, raw: unknown): (R<ParsedDoc> & { ste
     const value = money(c.contractValue, 'Vui lòng nhập giá trị hợp đồng.'); if (typeof value === 'string') return err('content', value);
     const rawScope = s(c.keywordsScope, 12000), keywordsScope = looksLikeHtml(rawScope) ? descHtml(rawScope) : rawScope, timeline = s(c.timeline, 500), articleCount = typeof c.articleCount === 'number' ? c.articleCount : s(c.articleCount, 100);
     if (!keywordsScope || !articleCount || !timeline) return err('content', 'Vui lòng điền đầy đủ phạm vi công việc (Phụ lục 01).');
+    const rawSpecial = s(c.specialRequirements, 12000), specialRequirements = looksLikeHtml(rawSpecial) ? descHtml(rawSpecial) : rawSpecial;
+    if (specialRequirements.length > (looksLikeHtml(rawSpecial) ? SCOPE_MAX_HTML : 1000)) return err('content', 'Yêu cầu đặc biệt quá dài. Vui lòng rút gọn.');
     if (keywordsScope.length > (looksLikeHtml(rawScope) ? SCOPE_MAX_HTML : 1000)) return err('content', `Phạm vi từ khóa / chủ đề quá dài (tối đa ${looksLikeHtml(rawScope) ? `${SCOPE_MAX_HTML.toLocaleString('vi-VN')} ký tự định dạng` : '1.000 ký tự'}).`);
     const inst = parseInstallments(c.installments ?? (c.dot1Percent !== undefined ? seoInstallments({ dot1Percent: dec(c.dot1Percent), dot2Percent: dec(c.dot2Percent), dot2Milestone: s(c.dot2Milestone, 500) || 'giai đoạn 1' }) : undefined));
     if (!inst.ok) return err('content', inst.error); // dữ liệu kiểu cũ (dot1/dot2) vẫn được nhận
@@ -153,7 +155,7 @@ function parseDocContractRaw(kind: unknown, raw: unknown): (R<ParsedDoc> & { ste
     if (!(freeRevisions >= 0)) return err('content', 'Số lần chỉnh sửa miễn phí không hợp lệ.');
     if (!(confidentialityYears >= 0)) return err('content', 'Thời hạn bảo mật không hợp lệ.');
     const vatIncluded = c.vatIncluded === 'excluded' ? 'excluded' : 'included', effectiveDate = optDate(c.effectiveDate) ?? signDate;
-    return { ok: true, value: { data: { ...base, kind: 'seo', content: { contractValue: value, vatIncluded, installments: inst.value, lateInterestPercent, acceptanceDays, confidentialityYears, freeRevisions, keywordsScope, articleCount, reportFrequency: s(c.reportFrequency, 200), timeline, specialRequirements: s(c.specialRequirements, 1000) || undefined, effectiveDate } },
+    return { ok: true, value: { data: { ...base, kind: 'seo', content: { contractValue: value, vatIncluded, installments: inst.value, lateInterestPercent, acceptanceDays, confidentialityYears, freeRevisions, keywordsScope, articleCount, reportFrequency: s(c.reportFrequency, 200), timeline, specialRequirements: specialRequirements || undefined, effectiveDate } },
       value, startDate: effectiveDate, endDate: seoEndDate(effectiveDate, timeline), title: `Hợp đồng dịch vụ SEO – ${pa.value.companyName}` } };
   }
   const fanpageName = s(c.fanpageName, 200), fanpageUrl = s(c.fanpageUrl, 300);

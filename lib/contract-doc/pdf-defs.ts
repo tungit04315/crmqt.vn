@@ -37,10 +37,10 @@ function itemNumber(n: number, text: string) {
   return { text: [{ text: `${n}. ` }, { text }], margin: [10, 0, 0, 5] };
 }
 
-/** Mục 1 Phụ lục SEO: văn bản thuần (dữ liệu cũ) như trước; nội dung soạn thảo (HTML) dựng đúng định dạng đã soạn ngay dưới tiêu đề mục. */
-function scopeItem(scope: string) {
-  if (!looksLikeHtml(scope)) return [itemNumber(1, `Danh mục từ khóa/nhóm chủ đề: ${scope}`)];
-  return [itemNumber(1, 'Danh mục từ khóa/nhóm chủ đề:'), { stack: richToPdf(descHtml(scope), { base: 11, color: '#000000' }), margin: [24, 0, 0, 5] }];
+/** Mục có nội dung soạn thảo: văn bản thuần (dữ liệu cũ) in như trước; HTML dựng đúng định dạng đã soạn ngay dưới tiêu đề mục. */
+function richItem(n: number, label: string, value: string) {
+  if (!looksLikeHtml(value)) return [itemNumber(n, `${label}: ${value}`)];
+  return [itemNumber(n, `${label}:`), { stack: richToPdf(descHtml(value), { base: 11, color: '#000000' }), margin: [24, 0, 0, 5] }];
 }
 
 function itemLetter(letter: string, text: string) {
@@ -509,11 +509,11 @@ export function buildSeoDocDefinition(data: SeoData): DocDef {
 
       // PHỤ LỤC 01 (trang mới)
       { text: "PHỤ LỤC 01: PHẠM VI CÔNG VIỆC, KPI VÀ BÀN GIAO", bold: true, pageBreak: "before", margin: [0, 0, 0, 6] },
-      ...scopeItem(content.keywordsScope),
+      ...richItem(1, 'Danh mục từ khóa/nhóm chủ đề', content.keywordsScope),
       itemNumber(2, `Số lượng bài viết/landing page: ${content.articleCount}`),
       itemNumber(3, `Tần suất báo cáo: ${content.reportFrequency}`),
       itemNumber(4, `Timeline triển khai: ${content.timeline}`),
-      itemNumber(5, `Yêu cầu đặc biệt khác: ${content.specialRequirements || "Không có"}`),
+      ...richItem(5, 'Yêu cầu đặc biệt khác', content.specialRequirements || 'Không có'),
     ],
   };
 

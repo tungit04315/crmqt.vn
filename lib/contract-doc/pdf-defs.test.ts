@@ -83,3 +83,9 @@ test('seo: phạm vi từ khóa dạng HTML dựng danh sách/đậm ở Phụ l
   assert.ok(h.includes('Danh mục từ khóa/nhóm chủ đề:') && h.includes('"ul"') && h.includes('"bold":true') && h.includes('seo hcm') && h.includes('√ seo web'));
   assert.ok(mk('seo hcm, seo web').includes('Danh mục từ khóa/nhóm chủ đề: seo hcm, seo web'));
 });
+
+test('seo: yêu cầu đặc biệt dạng HTML dựng định dạng; trống → “Không có”', () => {
+  const mk = (specialRequirements?: string) => text(buildSeoDocDefinition({ ...base, kind: 'seo', content: { contractValue: 10000000, vatIncluded: 'included', installments: [{ percent: 40, condition: 'ngay sau khi ký Hợp đồng' }, { percent: 30, condition: 'sau khi bàn giao m' }, { percent: 30, condition: 'sau khi nghiệm thu' }], lateInterestPercent: 0.05, acceptanceDays: 3, confidentialityYears: 2, freeRevisions: 2, keywordsScope: 'a', articleCount: 10, reportFrequency: 'Hàng tháng', timeline: '6 tháng', specialRequirements } } as never));
+  assert.ok(mk('<ul><li><p>Báo cáo tuần</p></li></ul>').includes('Yêu cầu đặc biệt khác:') && mk('<ul><li><p>Báo cáo tuần</p></li></ul>').includes('"ul"'));
+  assert.ok(mk().includes('Yêu cầu đặc biệt khác: Không có')); assert.ok(mk('Không có').includes('Yêu cầu đặc biệt khác: Không có'));
+});
