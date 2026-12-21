@@ -35,7 +35,7 @@ export default function PipelineBoard() {
   const owners = useMemo(() => [...new Map(all.map(o => [o.ownerUid, o.ownerName])).entries()], [all]);
   const depts = useMemo(() => [...new Set(all.map(o => o.departmentId ?? ''))], [all]);
   const rng = useMemo(() => (range && nowMs ? rangeOf(range, nowMs) : null), [range, nowMs]);
-  const filtered = useMemo(() => { const td = today(), ql = q.trim().toLowerCase(); return all.filter(o => (!owner || (owner === '__me' ? o.ownerUid === profile?.uid : o.ownerUid === owner)) && (!status || o.status === status) &&
+  const filtered = useMemo(() => { const td = overdueOnly ? today() : '', ql = q.trim().toLowerCase(); return all.filter(o => (!owner || (owner === '__me' ? o.ownerUid === profile?.uid : o.ownerUid === owner)) && (!status || o.status === status) &&
     (!dept || (o.departmentId ?? '') === (dept === '__none' ? '' : dept)) && matchRange(o, basis, rng) && (!overdueOnly || isOverdueOpp(o, td)) &&
     (!ql || [o.title, o.code, o.customerName, o.customerCode].some(x => x?.toLowerCase().includes(ql)))); }, [all, owner, status, dept, basis, rng, overdueOnly, q, profile]);
   const filterOn = !!(q || owner || status || dept || range || overdueOnly);
