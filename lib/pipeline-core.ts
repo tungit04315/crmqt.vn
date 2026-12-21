@@ -1,6 +1,7 @@
 // Logic thuần của Sales Pipeline: cấu hình giai đoạn, điều kiện chuyển giai đoạn, bảng Kanban, dự báo và phân tích chuyển đổi.
 // Dùng chung cho máy chủ (API) và giao diện; không phụ thuộc Firebase/trình duyệt nên kiểm thử độc lập được.
 import type { OppStatus } from './opportunity-core';
+import { dateOf, inRange, type Range } from './reports/period';
 
 export interface Stage { id: string; name: string; color: string; probability: number; requireValue: boolean; requireCloseDate: boolean; requireDescription: boolean }
 export interface PipelineConfig { stages: Stage[]; allowSkip: boolean; backwardRequiresNote: boolean; version: number }
@@ -133,3 +134,13 @@ export function matchPeriod(date: string | null, status: OppStatus, period: Peri
   return date >= today && date <= ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30));
 }
 export const requirementText = (s: Stage) => [s.requireValue && 'giá trị > 0', s.requireCloseDate && 'ngày dự kiến chốt', s.requireDescription && 'mô tả'].filter(Boolean).join(', ');
+
+/** Mốc ngày dùng để lọc theo khoảng thời gian: ngày dự kiến chốt, ngày tạo hoặc ngày chốt thực tế (thành công / thất bại). */
+export type DateBasis = 'expected' | 'created' | 'closed';
+export const BASIS_LABEL: Record<DateBasis, string> = { expected: 'Ngày dự kiến chốt', created: 'Ngày tạo', closed: 'Ngày chốt thực tế' };
+export const isOverdueOpp = (o: { status: OppStatus; expectedCloseDate: string | null }, today: string) => o.status === 'open' && !!o.expectedCloseDate && o.expectedCloseDate < today;
+/** range = null → không giới hạn thời gian. Cơ hội thiếu mốc ngày được chọn thì không nằm trong bất kỳ khoảng nào. */
+export function matchRange(o: { expectedCloseDate: string | null; createdAt: string; closedAt: string | null }, basis: DateBasis, range: Range | null): boolean {
+  if (!range) return true;
+  return inRange(dateOf(basis === 'expected' ? o.expectedCloseDate : basis === 'created' ? o.createdAt : o.closedAt), range);
+}

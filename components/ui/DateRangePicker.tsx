@@ -8,7 +8,8 @@ import { focusRing } from './kit';
 
 export type { PeriodValue };
 const PRESETS = PERIOD_KEYS.filter(k => k !== 'custom');
-export default function DateRangePicker({ value, onChange, nowMs, className = '' }: { value: PeriodValue; onChange: (v: PeriodValue) => void; nowMs: number; className?: string }) {
+/** onClear + allLabel: thêm lựa chọn "không giới hạn thời gian" ở đầu cột chọn nhanh; cleared=true thì nút hiển thị allLabel */
+export default function DateRangePicker({ value, onChange, nowMs, className = '', onClear, cleared, allLabel = 'Mọi thời gian' }: { value: PeriodValue; onChange: (v: PeriodValue) => void; nowMs: number; className?: string; onClear?: () => void; cleared?: boolean; allLabel?: string }) {
   const range = useMemo(() => rangeOf(value, nowMs), [value, nowMs]);
   const [open, setOpen] = useState(false), [a, setA] = useState<string | null>(null), [b, setB] = useState<string | null>(null), [hover, setHover] = useState<string | null>(null), [view, setView] = useState(monthOf(range.from));
   const box = useRef<HTMLDivElement>(null);
@@ -30,7 +31,7 @@ export default function DateRangePicker({ value, onChange, nowMs, className = ''
   const inSel = (d: string) => !!from && !!to && d >= from && d <= to;
   const tooLong = !!(a && b) && (Date.parse(b) - Date.parse(a)) / 86_400_000 > 1100;
   const apply = () => { if (a && b && !tooLong) { onChange({ period: 'custom', from: a, to: b }); setOpen(false); } };
-  const label = value.period === 'custom' ? 'Tùy chọn' : PERIOD_LABEL[value.period];
+  const label = cleared ? allLabel : value.period === 'custom' ? 'Tùy chọn' : PERIOD_LABEL[value.period];
   const sameDay = range.from === range.to;
   const month = (m: string) => (
     <div className="w-[15.5rem]">
@@ -49,14 +50,15 @@ export default function DateRangePicker({ value, onChange, nowMs, className = ''
       <button type="button" onClick={toggle} aria-haspopup="dialog" aria-expanded={open}
         className={`inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm hover:bg-slate-50 ${focusRing}`}>
         <CalendarDays size={16} className="text-blue-600" />
-        <span className="font-medium">{label}</span><span className="hidden text-slate-500 sm:inline">· {sameDay ? fmtDay(range.from) : `${fmtDay(range.from)} – ${fmtDay(range.to)}`}</span>
+        <span className="font-medium">{label}</span>{!cleared && <span className="hidden text-slate-500 sm:inline">· {sameDay ? fmtDay(range.from) : `${fmtDay(range.from)} – ${fmtDay(range.to)}`}</span>}
       </button>
       {open && (
         <div role="dialog" aria-label="Chọn khoảng thời gian" className="fixed inset-x-2 z-40 mt-2 max-h-[80dvh] overflow-y-auto rounded-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:max-w-[calc(100vw-2rem)] border border-slate-200 bg-white p-3 shadow-xl">
           <div className="flex flex-col gap-3 md:flex-row">
-            <ul className="flex flex-wrap gap-1 md:w-40 md:flex-col md:border-r md:border-slate-100 md:pr-3">{PRESETS.map(k => (
+            <ul className="flex flex-wrap gap-1 md:w-40 md:flex-col md:border-r md:border-slate-100 md:pr-3">{onClear && <li><button type="button" onClick={() => { onClear(); setOpen(false); }}
+                className={`w-full rounded-lg px-2.5 py-1.5 text-left text-xs ${focusRing} ${cleared ? 'bg-blue-600 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{allLabel}</button></li>}{PRESETS.map(k => (
               <li key={k}><button type="button" onClick={() => { onChange({ period: k }); setOpen(false); }}
-                className={`w-full rounded-lg px-2.5 py-1.5 text-left text-xs ${focusRing} ${value.period === k ? 'bg-blue-600 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{PERIOD_LABEL[k]}</button></li>))}</ul>
+                className={`w-full rounded-lg px-2.5 py-1.5 text-left text-xs ${focusRing} ${!cleared && value.period === k ? 'bg-blue-600 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{PERIOD_LABEL[k]}</button></li>))}</ul>
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <button type="button" aria-label="Tháng trước" onClick={() => setView(v => shiftMonth(v, -1))} className={`grid h-7 w-7 place-items-center rounded-md hover:bg-slate-100 ${focusRing}`}><ChevronLeft size={16} /></button>

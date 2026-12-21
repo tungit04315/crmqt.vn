@@ -20,7 +20,7 @@ export const Ic = ({ n, ...p }: { n: string } & Icons.LucideProps) => {
   const C = (Icons as unknown as Record<string, Icons.LucideIcon>)[n]; return <C {...p} />;
 };
 
-type Item = { label: string; icon: string; href: string; children?: { label: string; href: string }[] };
+type Item = { label: string; icon: string; href: string; go?: string; children?: { label: string; href: string }[] };
 // Menu phân cấp: thêm `children` cho mục nào cần mở rộng
 const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
   ? { label, icon, href, children: [
@@ -29,12 +29,8 @@ const tree: Item[] = menu.map(([label, icon, href]) => label === 'Khách hàng'
       { label: 'Khách hàng tiềm năng', href: '/leads' },
       { label: 'Lịch sử tương tác', href: '/customers/activities' }] }
   : label === 'Cơ hội bán hàng'
-  ? { label, icon, href, children: [
-      { label: 'Tất cả cơ hội', href: '/opportunities' },
+  ? { label, icon, href: '/opportunities/pipeline', go: '/opportunities/pipeline', children: [
       { label: 'Pipeline', href: '/opportunities/pipeline' },
-      { label: 'Cơ hội của tôi', href: '/opportunities/mine' },
-      { label: 'Cơ hội thành công', href: '/opportunities/won' },
-      { label: 'Cơ hội thất bại', href: '/opportunities/lost' },
       { label: 'Dự báo & phân tích', href: '/opportunities/forecast' }] }
   : label === 'Sản phẩm & Dịch vụ'
   ? { label, icon, href, children: [
@@ -77,7 +73,7 @@ const hit = (path: string, href: string, all: string[] = []) =>
   (path === href || path.startsWith(href + '/')) && !all.some(o => o.length > href.length && (path === o || path.startsWith(o + '/')));
 
 export function Sidebar({ collapsed, open, onClose }: { collapsed: boolean; open: boolean; onClose: () => void }) {
-  const path = usePathname();
+  const path = usePathname(), router = useRouter();
   const { profile } = useAuth();
   const [expanded, setExpanded] = useState<string[]>([]);
   // Mục "Chăm sóc khách hàng" chỉ hiện với vai có quyền (máy chủ vẫn kiểm tra lại ở mọi API)
@@ -119,7 +115,7 @@ export function Sidebar({ collapsed, open, onClose }: { collapsed: boolean; open
             }
             const isOpen = expanded.includes(item.label), active = childActive(item);
             return (<div key={item.label}>
-              <button onClick={() => setExpanded(e => isOpen ? e.filter(x => x !== item.label) : [...e, item.label])} aria-expanded={isOpen}
+              <button onClick={() => { if (item.go) { if (!isOpen) setExpanded(e => [...e, item.label]); router.push(item.go); onClose(); } else setExpanded(e => isOpen ? e.filter(x => x !== item.label) : [...e, item.label]); }} aria-expanded={isOpen}
                 className={`${base} ${active ? 'bg-white/10 font-semibold' : 'text-slate-200 hover:bg-white/10'}`}>
                 <Ic n={item.icon} size={18} className="shrink-0" /><span className="flex-1 truncate text-left">{item.label}</span>
                 <Icons.ChevronDown size={14} className={`shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} /></button>
