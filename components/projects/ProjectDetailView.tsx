@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
@@ -13,6 +13,8 @@ import { todayVN } from '@/lib/quotation-core';
 import type { ProjectDetail, ProjectMeta } from '@/types/project';
 import type { TaskDto } from '@/types/task';
 import ProjectForm from './ProjectForm';
+import TaskDrawer from './TaskDrawer';
+import { StatusBadge, useTaskMeta } from '@/components/tasks/ui';
 import { btn, Empty, errMsg, HIST_META, ProgressBar, PStatusBadge } from './ui';
 
 type Tab = 'overview' | 'phases' | 'tasks' | 'history';
@@ -25,7 +27,18 @@ export default function ProjectDetailView() {
   const [edit, setEdit] = useState<ProjectMeta | null>(null), [toStatus, setToStatus] = useState<PStatus | null>(null), [busy, setBusy] = useState(false);
   const load = useCallback(() => api<ProjectDetail>(`/api/projects/${id}`).then(setD).catch(e => setErr(errMsg(e, 'Không tải được dự án.'))), [id]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (tab === 'tasks') api<{ items: TaskDto[] }>(`/api/tasks?projectId=${id}&limit=50`).then(r => setTasks(r.items)).catch(() => setTasks([])); }, [tab, id]);
+  const loadTasks = useCallback(() => api<{ items: TaskDto[] }>(`/api/tasks?projectId=${id}&limit=50`).then(r => setTasks(r.items)).catch(() => setTasks(t => t ?? [])), [id]);
+  useEffect(() => { if (tab === 'tasks') loadTasks(); }, [tab, loadTasks]);
+  // Công việc đang mở trong khung trượt nằm trên địa chỉ (?task=<id>): nút Back chỉ đóng khung, gửi đường dẫn được cho người khác
+  const { meta: taskMeta } = useTaskMeta(), [openId, setOpenId] = useState<string | null>(null), pushed = useRef(false);
+  useEffect(() => {
+    const sync = () => { const q = new URLSearchParams(window.location.search), t = q.get('task'); setOpenId(t); if (t || q.get('tab') === 'tasks') setTab('tasks'); };
+    sync(); window.addEventListener('popstate', sync); return () => window.removeEventListener('popstate', sync);
+  }, []);
+  const urlWith = (t: string | null) => { const q = new URLSearchParams(window.location.search); q.delete('tab'); if (t) q.set('task', t); else q.delete('task'); const s = q.toString(); return `${window.location.pathname}${s ? `?${s}` : ''}`; };
+  const openTask = (t: string) => { if (openId) window.history.replaceState(null, '', urlWith(t)); else { window.history.pushState(null, '', urlWith(t)); pushed.current = true; } setOpenId(t); };
+  const closeTask = () => { if (pushed.current) { pushed.current = false; window.history.back(); } else { window.history.replaceState(null, '', urlWith(null)); } setOpenId(null); };
+  const afterTaskChange = () => { loadTasks(); load(); };
   if (err && !d) return <div className="space-y-2"><p className="text-sm text-red-500">{err}</p><Link href="/projects" className="text-sm text-blue-600 underline">Về danh sách dự án</Link></div>;
   if (!d) return <p className="text-sm text-slate-500">Đang tải…</p>;
   const p = d.project, can = d.can, ST = p.stats;
@@ -55,10 +68,11 @@ export default function ProjectDetailView() {
       {tab === 'phases' && <PhasesTab key={p.version} phases={p.phases} canEdit={can.edit} onSave={async ph => { await api(`/api/projects/${id}/phases`, { method: 'PUT', json: { version: p.version, phases: ph } }); notify.success('Đã lưu giai đoạn.'); await load(); }} />}
       {tab === 'tasks' && (tasks === null ? <Empty>Đang tải…</Empty> : tasks.length === 0 ? <Empty>Chưa có công việc nào.{can.addTask && <> <Link href={taskLink} className="text-blue-600 underline">Thêm công việc</Link></>}</Empty> :
         <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-xs"><thead className="bg-slate-50 text-left text-slate-500"><tr>{['Mã', 'Công việc', 'Người thực hiện', 'Deadline', 'Tiến độ', 'Trạng thái'].map(h => <th key={h} className="p-2 font-medium">{h}</th>)}</tr></thead>
-          <tbody>{tasks.map(t => <tr key={t.id} className="border-b last:border-0 hover:bg-slate-50"><td className="p-2 font-medium">{t.code}</td><td className="max-w-[260px] p-2"><Link href={`/tasks/${t.id}`} className="block truncate font-semibold text-blue-700 hover:underline">{t.title}</Link></td>
-            <td className="p-2">{t.ownerName}</td><td className={`whitespace-nowrap p-2 ${t.overdue ? 'text-red-600' : ''}`}>{t.deadlineAt ? new Date(t.deadlineAt).toLocaleDateString('vi-VN') : '—'}</td><td className="w-36 p-2"><ProgressBar pct={t.statusGroup === 'done' ? 100 : t.progress} slim /></td><td className="p-2">{t.status}</td></tr>)}</tbody></table>
+          <tbody>{tasks.map(t => <tr key={t.id} onClick={e => { if (!(e.target as HTMLElement).closest('a')) openTask(t.id); }} className={`cursor-pointer border-b last:border-0 hover:bg-slate-50 ${openId === t.id ? 'bg-blue-50/70' : ''}`}><td className="p-2 font-medium">{t.code}</td><td className="max-w-[260px] p-2"><Link href={`/tasks/${t.id}`} onClick={e => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openTask(t.id); }} className="block truncate font-semibold text-blue-700 hover:underline">{t.title}</Link></td>
+            <td className="p-2">{t.ownerName}</td><td className={`whitespace-nowrap p-2 ${t.overdue ? 'text-red-600' : ''}`}>{t.deadlineAt ? new Date(t.deadlineAt).toLocaleDateString('vi-VN') : '—'}</td><td className="w-36 p-2"><ProgressBar pct={t.statusGroup === 'done' ? 100 : t.progress} slim /></td><td className="p-2"><StatusBadge cfg={taskMeta?.config} s={t.status} /></td></tr>)}</tbody></table>
           {tasks.length >= 50 && <p className="p-2 text-xs text-slate-400">Hiển thị 50 công việc đầu tiên. Xem đầy đủ ở mục Công việc.</p>}</div>)}
       {tab === 'history' && <Timeline items={d.history} meta={HIST_META} />}</div>
+    {openId && <TaskDrawer id={openId} ids={(tasks ?? []).map(t => t.id)} onSelect={openTask} onClose={closeTask} onChanged={afterTaskChange} backLabel={`Dự án ${p.code}`} />}
     {edit && <Modal title="Chỉnh sửa dự án" onClose={() => setEdit(null)} wide><ProjectForm label="Lưu thay đổi" staff={edit.staff} lockManager={!can.manage} onClose={() => setEdit(null)}
       initial={{ name: p.name, description: p.description, managerUid: p.managerUid, memberUids: p.members.map(m => m.uid), startDate: p.startDate ?? '', endDate: p.endDate ?? '' }}
       onSubmit={async v => { await api(`/api/projects/${id}`, { method: 'PATCH', json: { ...v, version: p.version, startDate: v.startDate || null, endDate: v.endDate || null } }); notify.success('Đã lưu dự án.'); setEdit(null); await load(); }} /></Modal>}

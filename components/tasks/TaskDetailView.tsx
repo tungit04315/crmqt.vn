@@ -22,7 +22,8 @@ const HIST: Record<string, [string, string]> = {
 type Modal_ = 'edit' | 'status' | 'reopen' | 'delete' | null;
 const host = (u: string) => { try { return new URL(u).hostname; } catch { return u; } };
 
-export default function TaskDetailView({ id }: { id: string }) {
+/** embedded: hiển thị trong khung trượt của trang khác (ẩn liên kết quay lại, bố cục 1 cột); onChanged: báo trang cha tải lại danh sách; onClosed: đóng khung sau khi xóa */
+export default function TaskDetailView({ id, embedded, onChanged, onClosed }: { id: string; embedded?: boolean; onChanged?: () => void; onClosed?: () => void }) {
   const { meta } = useTaskMeta(); const router = useRouter();
   const [d, setD] = useState<TaskDetail | null>(null); const [err, setErr] = useState<string | null>(null); const [tick, setTick] = useState(0); const [modal, setModal] = useState<Modal_>(null);
   useEffect(() => {
@@ -30,16 +31,19 @@ export default function TaskDetailView({ id }: { id: string }) {
     api<TaskDetail>(`/api/tasks/${id}`).then(r => { if (!off) { setD(r); setErr(null); } }).catch(e => { if (!off) setErr(errMsg(e, 'Không tải được công việc.')); });
     return () => { off = true; };
   }, [id, tick]);
-  const reload = () => { setModal(null); setTick(t => t + 1); };
+  const refresh = () => { setTick(t => t + 1); onChanged?.(); };
+  const reload = () => { setModal(null); refresh(); };
 
   if (err && !d) return <div className="space-y-3"><Link href="/tasks" className="flex items-center gap-1 text-sm text-blue-600"><ArrowLeft size={14} />Danh sách công việc</Link><Alert>{err}</Alert></div>;
   if (!d || !meta) return <p className="text-sm text-slate-500">Đang tải…</p>;
   const t = d.task, c = d.can, cfg = meta.config;
   return (<div className="space-y-4">
-    <Link href="/tasks" className="flex items-center gap-1 text-sm text-blue-600"><ArrowLeft size={14} />Danh sách công việc</Link>
+    {!embedded && <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-blue-600">
+      {t.projectId && <Link href={`/projects/${t.projectId}?tab=tasks`} className="flex items-center gap-1 font-medium"><ArrowLeft size={14} />Quay lại dự án</Link>}
+      <Link href="/tasks" className={`flex items-center gap-1 ${t.projectId ? 'text-slate-500' : ''}`}>{!t.projectId && <ArrowLeft size={14} />}Danh sách công việc</Link></div>}
     {t.deleted && <Alert>Công việc này đã bị xóa{c.restore ? '. Bạn có thể khôi phục.' : '.'}</Alert>}
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><div className="text-xs text-slate-500">{t.code} · {t.type}</div><h1 className="text-xl font-bold">{t.title}</h1>
+      <div><div className="text-xs text-slate-500">{t.code} · {t.type}</div>{embedded ? <h2 className="text-xl font-bold">{t.title}</h2> : <h1 className="text-xl font-bold">{t.title}</h1>}
         <div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge cfg={cfg} s={t.status} /><PriorityBadge p={t.priority} />{t.overdue && <OverdueBadge days={t.overdueDays} />}{t.reopenCount > 0 && <span className="text-xs text-slate-400">Đã mở lại {t.reopenCount} lần</span>}</div></div>
       <div className="flex flex-wrap gap-2">
         {c.status && <button onClick={() => setModal('status')} className="h-9 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white">Đổi trạng thái</button>}
@@ -49,8 +53,8 @@ export default function TaskDetailView({ id }: { id: string }) {
         {c.delete && <button onClick={() => setModal('delete')} className="flex h-9 items-center gap-1 rounded-lg border border-red-200 bg-white px-3 text-sm text-red-600"><Trash2 size={14} />Xóa</button>}
       </div></div>
     {err && <Alert>{err}</Alert>}
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="space-y-4 lg:col-span-2">
+    <div className={embedded ? 'space-y-4' : 'grid gap-4 lg:grid-cols-3'}>
+      <div className={`space-y-4 ${embedded ? '' : 'lg:col-span-2'}`}>
         <Section title="Thông tin">
           {t.description ? <p className="mb-4 whitespace-pre-wrap text-sm text-slate-700">{t.description}</p> : <p className="mb-4 text-sm text-slate-400">Chưa có mô tả.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
@@ -62,16 +66,16 @@ export default function TaskDetailView({ id }: { id: string }) {
             <Field label="Hợp đồng (tham chiếu)" value={t.contractId ?? ''} /><Field label="Dự án triển khai" value={t.projectId ? 'Mở dự án' : ''} href={t.projectId ? `/projects/${t.projectId}` : undefined} /><Field label="Nhắc việc" value={!t.remind.on ? 'Không nhắc việc' : `Nhắc qua ${[t.remind.email && 'Mail', t.remind.zalo && 'Zalo'].filter(Boolean).join(' + ')}`} /></div>
           {t.result && <div className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm"><div className="text-xs font-semibold text-emerald-700">Kết quả thực hiện</div><p className="mt-1 whitespace-pre-wrap">{t.result}</p></div>}
         </Section>
-        <WorkCard key={t.version} t={t} canWork={c.work} onSaved={() => setTick(x => x + 1)} />
-        <LinksCard t={t} canLink={c.link} canManage={c.edit || c.reassign} onChanged={() => setTick(x => x + 1)} />
-        <CommentsCard d={d} onAdded={() => setTick(x => x + 1)} />
+        <WorkCard key={t.version} t={t} canWork={c.work} onSaved={refresh} />
+        <LinksCard t={t} canLink={c.link} canManage={c.edit || c.reassign} onChanged={refresh} />
+        <CommentsCard d={d} onAdded={refresh} />
       </div>
       <Section title="Lịch sử hoạt động" className="h-fit"><Timeline items={d.history} meta={HIST} /></Section>
     </div>
     {modal === 'edit' && <Modal title="Sửa công việc" wide onClose={() => setModal(null)}><TaskForm meta={meta} initial={t} onDone={reload} onClose={() => setModal(null)} /></Modal>}
     {modal === 'status' && <StatusDialog t={t} cfg={cfg} canCancel={c.cancel} onClose={() => setModal(null)} onDone={reload} />}
     {modal === 'reopen' && <ReasonDialog title="Mở lại công việc" label="Lý do mở lại *" required url={`/api/tasks/${id}/reopen`} action="Mở lại" done="Đã mở lại công việc." onClose={() => setModal(null)} onDone={reload} />}
-    {modal === 'delete' && <ReasonDialog title="Xóa công việc" label="Lý do (tùy chọn)" url={`/api/tasks/${id}/delete`} action="Xóa" done="Đã xóa công việc." danger onClose={() => setModal(null)} onDone={() => router.push('/tasks')} />}
+    {modal === 'delete' && <ReasonDialog title="Xóa công việc" label="Lý do (tùy chọn)" url={`/api/tasks/${id}/delete`} action="Xóa" done="Đã xóa công việc." danger onClose={() => setModal(null)} onDone={() => { if (embedded) { onChanged?.(); onClosed?.(); } else router.push('/tasks'); }} />}
   </div>);
 }
 

@@ -260,3 +260,10 @@ body { overflow-wrap: break-word; }
 .doc-body.doc-sm > :first-child { margin-top: 0; }
 .doc-body.doc-sm p { margin: .25em 0; }
 .doc-body.doc-sm h1, .doc-body.doc-sm h2, .doc-body.doc-sm h3, .doc-body.doc-sm h4 { margin-top: .6em; }
+
+/* Khung chi tiết trượt từ phải (dự án → công việc) */
+@keyframes drawer-slide { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+.drawer-in { animation: drawer-slide .24s cubic-bezier(.2,.8,.2,1); }
+.drawer-fade { animation: drawer-fade .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .drawer-in, .drawer-fade { animation: none; } }
