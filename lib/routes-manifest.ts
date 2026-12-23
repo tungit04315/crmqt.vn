@@ -115,5 +115,6 @@ export const ROUTE_PATTERNS: string[] = [
   "/training",
   "/training/[id]",
   "/training/[id]/edit",
-  "/training/new"
+  "/training/new",
+  "/utilities"
 ];
